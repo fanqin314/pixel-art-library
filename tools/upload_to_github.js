@@ -52,11 +52,28 @@ function api(method, p, payload) {
   return j;
 }
 
+/* 读 .gitignore，把被忽略的目录/文件排除掉 */
+function loadIgnore() {
+  const gi = path.join(ROOT, '.gitignore');
+  const pats = [];
+  if (fs.existsSync(gi)) {
+    for (const line of fs.readFileSync(gi, 'utf8').split(/\r?\n/)) {
+      const t = line.trim();
+      if (!t || t.startsWith('#')) continue;
+      pats.push(t.replace(/^\//, '').replace(/\/$/, ''));
+    }
+  }
+  return pats;
+}
+
 function collect() {
   const out = [];
+  const ignore = loadIgnore();
   (function walk(dir, rel) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       if (rel === '' && (e.name === '.git' || e.name === 'node_modules')) continue;
+      /* 命中 .gitignore 的目录/文件直接跳过 */
+      if (ignore.some(function(p){ return e.name === p || rel + '/' + e.name === p || (rel === '' && e.name === p); })) continue;
       const full = path.join(dir, e.name);
       const r = rel ? rel + '/' + e.name : e.name;
       if (e.isDirectory()) walk(full, r);
@@ -79,10 +96,23 @@ function collect() {
     console.log('分支不存在，从空仓库开始');
   }
 
+  /* 缓存：内容 sha -> blob sha。内容不变就不必重传（blob 是内容寻址的） */
+  const cacheFile = path.join(os.tmpdir(), 'gh_blob_cache_' + process.argv[2].replace(/[^\w]/g, '_') + '.json');
+  let cache = {};
+  try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch (e) {}
+  console.log('缓存命中:', Object.keys(cache).length);
+
   const entries = [];
-  let done = 0, fail = 0;
+  let done = 0, fail = 0, reused = 0;
   for (const rel of files) {
     const buf = fs.readFileSync(path.join(ROOT, rel));
+    const key = require('crypto').createHash('sha1').update(buf).digest('hex');
+    if (cache[key]) {
+      entries.push({ path: rel, mode: '100644', type: 'blob', sha: cache[key] });
+      reused++; done++;
+      if (done % 20 === 0 || done === files.length) console.log('  blob ' + done + '/' + files.length + ' (复用 ' + reused + ')');
+      continue;
+    }
     const payloadFile = path.join(os.tmpdir(), 'gh_blob_' + process.pid + '.json');
     fs.writeFileSync(payloadFile, JSON.stringify({
       content: buf.toString('base64'), encoding: 'base64'
@@ -91,6 +121,7 @@ function collect() {
     try { fs.unlinkSync(payloadFile); } catch (e) {}
     if (j.sha) {
       entries.push({ path: rel, mode: '100644', type: 'blob', sha: j.sha });
+      cache[key] = j.sha;
     } else {
       fail++;
       console.log('  x ' + rel + ' : ' + (j.message || 'unknown'));
@@ -101,7 +132,28 @@ function collect() {
       console.log('  blob ' + done + '/' + files.length + (fail ? ' (失败 ' + fail + ')' : ''));
     }
   }
+  try { fs.writeFileSync(cacheFile, JSON.stringify(cache)); } catch (e) {}
   if (!entries.length) { console.error('没有任何文件上传成功'); process.exit(1); }
+
+  /* 远程有、本地没有的文件 → 用 contents API 删除 */
+  let remotePaths = [];
+  try {
+    const t = api('GET', '/repos/' + REPO + '/git/trees/' + BRANCH + '?recursive=1');
+    remotePaths = (t.tree || []).filter(function(x){ return x.type === 'blob'; })
+                        .map(function(x){ return x.path; });
+  } catch (e) {}
+  const localSet = new Set(entries.map(function(e){ return e.path; }));
+  const stale = remotePaths.filter(function(rp){ return !localSet.has(rp); });
+  for (const rp of stale) {
+    try {
+      const cur = api('GET', '/repos/' + REPO + '/contents/' + rp.split('/').map(encodeURIComponent).join('/'));
+      api('DELETE', '/repos/' + REPO + '/contents/' + rp.split('/').map(encodeURIComponent).join('/'),
+          { message: 'chore: 移除本地已不存在的文件', sha: cur.sha, branch: BRANCH });
+      console.log('  删除远程:', rp);
+    } catch (e) {
+      console.log('  删除失败 ' + rp + ' : ' + e.message);
+    }
+  }
 
   const tree = api('POST', '/repos/' + REPO + '/git/trees', { tree: entries });
   console.log('tree:', tree.sha.slice(0, 7));
