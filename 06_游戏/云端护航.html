@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素飞行 · 云端护航</title>
+<link rel="stylesheet" href="css/云端护航.css">
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="cv" width="960" height="540"></canvas>
+
+    <div class="ov" id="ovStart">
+      <h2>选一位成员</h2>
+      <p><b>← →</b> 前进 · <b>↑ / 空格</b> 上升 · <b>↓</b> 下降 · <b>Shift</b> 加速<br>零重力悬浮 · 松手即静止 · 从上方踩飞兔 · 收集粉色星星</p>
+      <div class="picks" id="picks"></div>
+      <div class="btnrow"><button class="btn primary" id="btnStart">出发</button></div>
+      <p style="font-size:11px;color:#9fb6d8">撞飞兔或管道会损失护盾 · 问号箱能补护盾 · 走到旗子就通关</p>
+    </div>
+
+    <div class="ov hide" id="ovPause">
+      <h2>已暂停</h2>
+      <p>按 <b>P</b> 继续</p>
+      <div class="btnrow">
+        <button class="btn primary" id="btnResume">继续</button>
+        <button class="btn" id="btnQuit">回到选人</button>
+      </div>
+    </div>
+
+    <div class="ov hide" id="ovEnd">
+      <h2 id="endTitle">抵达旗子</h2>
+      <div class="final">
+        <canvas id="endAvatar" width="150" height="150"></canvas>
+        <div class="fin">
+          本局分数 <b id="endScore">0</b><br>
+          收集星星 <b id="endStar">0</b> 颗<br>
+          飞行进度 <b id="endProg">0</b>%<br>
+          历史最高 <b id="endBest">0</b>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" id="btnRetry">再飞一次</button>
+        <button class="btn" id="btnBack">换个人物</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="keys">
+      <span><kbd>← →</kbd>前进</span>
+      <span><kbd>↑</kbd>上升 <kbd>↓</kbd>下降</span>
+      <span><kbd>Shift</kbd>加速</span>
+      <span><kbd>P</kbd>暂停</span>
+      <span><kbd>R</kbd>重开</span>
+      <span><kbd>F</kbd>全屏</span>
+    </div>
+    <div class="tools">
+      <button class="btn" id="btnSound">音效：开</button>
+      <button class="btn" id="btnPause">暂停</button>
+      <button class="btn" id="btnRestart">重开</button>
+      <button class="btn" id="btnFull">全屏 <kbd>F</kbd></button>
+    </div>
+  </div>
+</div>
+<script src="js/props.js"></script>
+<script src="js/ribbon.js"></script>
+<script src="js/云端护航.js"></script>
+</body>
+</html>

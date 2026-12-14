@@ -1,0 +1,38 @@
+# 系统与工具
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node（参考项目依赖）
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 构建产物
+dist/
+build/
+.next/
+.astro/
+
+# 本地临时文件
+*.tmp
+*.log
+.DS_Store
+~$*
+
+# Trae 工具自动生成的分享包（缓存，非作品）
+.trae-html-share-packages/
+.screenshots/

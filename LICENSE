@@ -1,0 +1,35 @@
+MIT License
+
+Copyright (c) 2026 fanqin314
+
+本许可仅适用于本仓库中由作者原创的部分，包括但不限于：
+
+- 05_工具网页/ 下的全部工具源码
+- 06_游戏/ 下的 JS / CSS / HTML / tools/ 生成器脚本与 props.js
+- 07_动画演示/ 下的演示页源码
+- 01_原始素材/ ~ 04_清晰化成品/ 中的矢量化与像素化衍生成果
+
+**不适用于**仓库中包含的第三方素材，详见 README.md 开头的「版权提示」表格：
+
+- NewJeans 五位成员形象及衍生作品 —— 版权归 SM 娱乐所有
+- ThePowerJeans 工程（09_参考项目/） —— 版权归 Keving Andrades 所有，遵循其 MIT 许可
+- Upheaval 像素字体 —— 版权归 Brian Kent 所有，遵循其免费商用条款
+- 背景音乐《ETA》转码 —— 版权归 SM 娱乐所有
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

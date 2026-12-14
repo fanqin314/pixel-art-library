@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>像素画终极编辑器 (防偏移完美版)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; padding: 20px; background: #f4f6f8; display: flex; gap: 20px; margin: 0; height: 100vh; }
+  
+  .panel { background: white; padding: 20px; border-radius: 8px; display: flex; flex-direction: column; gap: 15px; overflow-y: auto; }
+  .panel-left { flex: 1.2; }
+  .panel-right { flex: 1; }
+  
+  #drop-zone { border: 2px dashed #a0aab5; padding: 20px; text-align: center; cursor: pointer; background: #fafbfc; border-radius: 6px; }
+  #drop-zone.dragover { background: #e3f2fd; border-color: #2196f3; }
+  
+  .canvas-wrapper { 
+    display: flex; justify-content: center; padding: 10px; 
+    border: 1px solid #ddd; border-radius: 6px; position: relative; min-height: 300px; 
+    background-color: #fff;
+    background-image: linear-gradient(45deg, #e0e0e0 25%, transparent 25%), linear-gradient(-45deg, #e0e0e0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e0e0e0 75%), linear-gradient(-45deg, transparent 75%, #e0e0e0 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  }
+  
+  canvas { image-rendering: pixelated; cursor: crosshair; box-shadow: 0 4px 6px rgba(0,0,0,0.1); background: transparent; }
+  canvas.eyedropper { cursor: copy; }
+  
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #f8f9fa; padding: 10px; border-radius: 6px; border: 1px solid #eee; }
+  input[type="number"] { width: 60px; padding: 5px; }
+  
+  /* 自定义颜色选择器样式 */
+  input[type="color"] { 
+    width: 32px; height: 32px; padding: 0; border: 1px solid #ccc; 
+    border-radius: 4px; cursor: pointer; background: #fff; 
+  }
+  
+  .slider-group { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  input[type="range"] { width: 100px; }
+  
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid #eee; border-radius: 4px; min-height: 50px; align-content: flex-start; }
+  
+  .color-swatch { width: 32px; height: 32px; border-radius: 4px; cursor: pointer; border: 1px solid #999; position: relative; transition: 0.1s; }
+  .color-swatch .badge { position: absolute; bottom: -5px; right: -5px; background: rgba(0,0,0,0.85); color: #fff; font-size: 9px; padding: 1px 4px; border-radius: 4px; pointer-events: none; transform: scale(0.85); font-weight: bold; }
+  .color-swatch.selected::after { content: "✓"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #ff0055; font-weight: bold; font-size: 18px; text-shadow: 0 0 3px white; }
+  .color-swatch.active { outline: 3px solid #2196f3; outline-offset: 2px; z-index: 2; }
+  .color-swatch[data-color="transparent"] { background: repeating-linear-gradient(45deg, #eee, #eee 5px, #fff 5px, #fff 10px); }
+
+  textarea { width: 100%; flex: 1; font-family: monospace; font-size: 12px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; resize: none; }
+  
+  button { padding: 8px 12px; background: #2196f3; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; transition: 0.2s;}
+  button:hover { background: #1976d2; }
+  button:disabled { background: #ccc; cursor: not-allowed; }
+  button.danger { background: #f44336; }
+  button.danger:hover { background: #d32f2f; }
+  button.warning { background: #ff9800; }
+  button.warning:hover { background: #f57c00; }
+  button.success { background: #4caf50; }
+  button.success:hover { background: #388e3c; }
+</style>
+</head>
+<body>
+
+<div class="panel panel-left">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <h3>1. 导入与微调</h3>
+    <div id="drop-zone">点击或拖拽上传图片</div>
+    <input type="file" id="file-input" accept="image/*" style="display:none">
+  </div>
+  
+  <div class="toolbar">
+    <label>基准网格: <input type="number" id="grid-size" value="31" min="10" max="100"></label>
+    <div class="slider-group">
+      <label>初始合并容差:</label>
+      <input type="range" id="color-tolerance" min="0" max="100" value="15">
+      <span id="tolerance-val">15</span>
+    </div>
+    <button id="btn-remove-white" class="danger" title="注意：会删除所有纯白，可以用自定义颜色补回">✂️ 一键剔除纯白</button>
+  </div>
+  
+  <div class="toolbar">
+    <strong>工具:</strong>
+    <input type="color" id="custom-color-picker" value="#FFFFFF" title="自定义画笔颜色">
+    <div id="current-color-display" style="width: 28px; height: 28px; border: 1px solid #000; background: #000; border-radius: 4px;"></div>
+    <button id="btn-brush" class="success">🖌️ 画笔</button>
+    <button id="btn-eraser" class="warning">🧽 橡皮擦</button>
+    <button id="btn-eyedropper">💧 取色器</button>
+    <button id="btn-undo" style="background:#9e9e9e;">↩️ 撤销 (Ctrl+Z)</button>
+  </div>
+
+  <div class="canvas-wrapper">
+    <canvas id="displayCanvas"></canvas>
+  </div>
+
+  <div>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+      <strong>调色板 (悬停高亮，Ctrl多选合并):</strong>
+      <button id="btn-merge-colors" class="danger" disabled>🔗 合并选中的颜色</button>
+    </div>
+    <div class="palette" id="palette"></div>
+  </div>
+</div>
+
+<div class="panel panel-right">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <h3>2. 生成的 HTML</h3>
+    <button id="download-btn" disabled>⬇️ 下载 HTML</button>
+  </div>
+  <p style="font-size: 12px; color: #666; margin: 0;">如果误删了白色高光，可以通过左侧颜色选择器选纯白，用画笔重新点上。</p>
+  <textarea id="output" readonly placeholder="上传图片后生成代码..."></textarea>
+</div>
+
+<canvas id="workCanvas" style="display:none;"></canvas>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const gridSizeInput = document.getElementById('grid-size');
+  const toleranceInput = document.getElementById('color-tolerance');
+  const toleranceVal = document.getElementById('tolerance-val');
+  const displayCanvas = document.getElementById('displayCanvas');
+  const ctxDisplay = displayCanvas.getContext('2d');
+  const workCanvas = document.getElementById('workCanvas');
+  const ctxWork = workCanvas.getContext('2d', { willReadFrequently: true });
+  const paletteDiv = document.getElementById('palette');
+  const output = document.getElementById('output');
+  const downloadBtn = document.getElementById('download-btn');
+  const currentColorDisplay = document.getElementById('current-color-display');
+  
+  const customColorPicker = document.getElementById('custom-color-picker');
+  const btnBrush = document.getElementById('btn-brush');
+  const btnEraser = document.getElementById('btn-eraser');
+  const btnEyedropper = document.getElementById('btn-eyedropper');
+  const btnUndo = document.getElementById('btn-undo');
+  const btnMergeColors = document.getElementById('btn-merge-colors');
+  const btnRemoveWhite = document.getElementById('btn-remove-white');
+
+  let cols = 31, rows = 31;
+  const displayScale = 10; // 修复：放大倍数稍微调大方便画，防偏移代码兼容任何倍数
+  let currentColor = '#FFFFFF'; 
+  let toolMode = 'brush';
+  let isDrawing = false;
+  let undoStack = [];
+  let originalImg = null;
+  let selectedColors = new Set(); 
+  let hoverColor = null; 
+  
+  // 记录上一次画的位置，用于画直线防断点
+  let lastPos = null; 
+
+  // ================= 交互绑定 =================
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) processFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length) processFile(e.target.files[0]);
+  });
+
+  gridSizeInput.addEventListener('change', () => { if (originalImg) processImage(originalImg); });
+  toleranceInput.addEventListener('input', (e) => {
+    toleranceVal.textContent = e.target.value;
+    if (originalImg) processImage(originalImg); 
+  });
+
+  // ================= 工具切换 =================
+  function setTool(mode) {
+    toolMode = mode;
+    displayCanvas.classList.toggle('eyedropper', mode === 'eyedropper');
+    btnBrush.style.opacity = mode === 'brush' ? '1' : '0.6';
+    btnEraser.style.opacity = mode === 'eraser' ? '1' : '0.6';
+    btnEyedropper.style.opacity = mode === 'eyedropper' ? '1' : '0.6';
+  }
+
+  btnBrush.addEventListener('click', () => setTool('brush'));
+  btnEraser.addEventListener('click', () => setTool('eraser'));
+  btnEyedropper.addEventListener('click', () => setTool('eyedropper'));
+
+  customColorPicker.addEventListener('input', (e) => {
+    setColor(e.target.value.toUpperCase());
+    setTool('brush');
+  });
+
+  // ================= 图片处理 =================
+  function processFile(file) {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      originalImg = img;
+      processImage(img);
+    };
+    img.src = url;
+  }
+
+  function processImage(img) {
+    const baseSize = parseInt(gridSizeInput.value) || 31;
+    const tolerance = parseInt(toleranceInput.value) || 0;
+
+    const aspectRatio = img.width / img.height;
+    if (aspectRatio > 1) { cols = baseSize; rows = Math.round(baseSize / aspectRatio); } 
+    else { rows = baseSize; cols = Math.round(baseSize * aspectRatio); }
+
+    workCanvas.width = cols; workCanvas.height = rows;
+    displayCanvas.width = cols * displayScale; displayCanvas.height = rows * displayScale;
+    undoStack = [];
+    selectedColors.clear();
+    hoverColor = null;
+    updateMergeBtnState();
+
+    ctxWork.imageSmoothingEnabled = false; 
+    ctxWork.drawImage(img, 0, 0, cols, rows);
+    applyColorQuantization(tolerance);
+    renderDisplay();
+    generatePalette();
+    updateCode();
+  }
+
+  function applyColorQuantization(tolerance) {
+    if (tolerance === 0) return;
+    const imgData = ctxWork.getImageData(0, 0, cols, rows);
+    const data = imgData.data;
+    const colorMap = new Map(); 
+
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      if (a < 10) { data[i + 3] = 0; continue; }
+
+      const r = data[i], g = data[i+1], b = data[i+2];
+      const hex = rgbToHex(r, g, b);
+      let matched = false;
+      
+      for (const [savedHex, savedRgb] of colorMap.entries()) {
+        const dist = Math.sqrt(Math.pow(r - savedRgb.r, 2) + Math.pow(g - savedRgb.g, 2) + Math.pow(b - savedRgb.b, 2));
+        if (dist <= tolerance * 2.5) {
+          data[i] = savedRgb.r; data[i+1] = savedRgb.g; data[i+2] = savedRgb.b;
+          matched = true; break;
+        }
+      }
+      if (!matched) colorMap.set(hex, { r, g, b });
+    }
+    ctxWork.putImageData(imgData, 0, 0);
+  }
+
+  // ================= 调色板 =================
+  function generatePalette() {
+    paletteDiv.innerHTML = '';
+    const imgData = ctxWork.getImageData(0, 0, cols, rows).data;
+    const colorCounts = new Map(); 
+    
+    for (let i = 0; i < imgData.length; i += 4) {
+      if (imgData[i + 3] < 10) continue;
+      const hex = rgbToHex(imgData[i], imgData[i+1], imgData[i+2]);
+      colorCounts.set(hex, (colorCounts.get(hex) || 0) + 1);
+    }
+
+    const sortedColors = Array.from(colorCounts.keys()).sort((a, b) => {
+      const rgbA = hexToRgb(a), rgbB = hexToRgb(b);
+      return (rgbA.r * 0.299 + rgbA.g * 0.587 + rgbA.b * 0.114) - (rgbB.r * 0.299 + rgbB.g * 0.587 + rgbB.b * 0.114);
+    });
+
+    addSwatch('transparent', '-');
+    sortedColors.forEach(c => addSwatch(c, colorCounts.get(c)));
+    updateMergeBtnState();
+  }
+
+  function addSwatch(color, count) {
+    const div = document.createElement('div');
+    div.className = 'color-swatch';
+    div.dataset.color = color;
+    if (color !== 'transparent') div.style.backgroundColor = color;
+    
+    if (count !== undefined) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.innerText = count;
+      div.appendChild(badge);
+    }
+    
+    if (selectedColors.has(color)) div.classList.add('selected');
+    if (currentColor === color && toolMode === 'brush') div.classList.add('active');
+
+    div.addEventListener('mouseenter', () => { hoverColor = color; renderDisplay(); });
+    div.addEventListener('mouseleave', () => { hoverColor = null; renderDisplay(); });
+
+    div.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        if (selectedColors.has(color)) {
+          selectedColors.delete(color);
+          div.classList.remove('selected');
+        } else {
+          selectedColors.add(color);
+          div.classList.add('selected');
+        }
+        updateMergeBtnState();
+      } else {
+        setColor(color);
+        setTool('brush');
+      }
+    });
+    paletteDiv.appendChild(div);
+  }
+
+  function setColor(color) {
+    currentColor = color;
+    if (color === 'transparent') {
+      currentColorDisplay.style.backgroundColor = 'transparent';
+      currentColorDisplay.style.backgroundImage = 'repeating-linear-gradient(45deg, #eee, #eee 5px, #fff 5px, #fff 10px)';
+    } else {
+      currentColorDisplay.style.backgroundColor = color;
+      currentColorDisplay.style.backgroundImage = 'none';
+      customColorPicker.value = color;
+    }
+    document.querySelectorAll('.color-swatch').forEach(el => {
+      el.classList.remove('active');
+      if (el.dataset.color === color) el.classList.add('active');
+    });
+  }
+
+  function updateMergeBtnState() {
+    btnMergeColors.disabled = selectedColors.size < 2;
+    btnMergeColors.innerText = `🔗 合并选中的颜色 (${selectedColors.size})`;
+  }
+
+  btnMergeColors.addEventListener('click', () => {
+    if (selectedColors.size < 2) return;
+    saveUndoState();
+
+    const colorsArray = Array.from(selectedColors);
+    const targetColorHex = colorsArray[0]; 
+    const targetRgb = hexToRgb(targetColorHex);
+
+    const imgData = ctxWork.getImageData(0, 0, cols, rows);
+    const data = imgData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+3] < 10) continue;
+      const hex = rgbToHex(data[i], data[i+1], data[i+2]);
+      if (selectedColors.has(hex)) {
+        data[i] = targetRgb.r;
+        data[i+1] = targetRgb.g;
+        data[i+2] = targetRgb.b;
+      }
+    }
+
+    ctxWork.putImageData(imgData, 0, 0);
+    selectedColors.clear(); 
+    renderDisplay();
+    generatePalette();
+    updateCode();
+  });
+
+  btnRemoveWhite.addEventListener('click', () => {
+    saveUndoState();
+    const imgData = ctxWork.getImageData(0, 0, cols, rows);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 245 && data[i+1] > 245 && data[i+2] > 245) {
+        data[i+3] = 0; 
+      }
+    }
+    ctxWork.putImageData(imgData, 0, 0);
+    renderDisplay();
+    generatePalette();
+    updateCode();
+  });
+
+  // ================= 渲染 =================
+  function renderDisplay() {
+    ctxDisplay.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
+    ctxDisplay.imageSmoothingEnabled = false;
+    ctxDisplay.drawImage(workCanvas, 0, 0, displayCanvas.width, displayCanvas.height);
+    
+    if (hoverColor) {
+      const imgData = ctxWork.getImageData(0, 0, cols, rows).data;
+      ctxDisplay.strokeStyle = '#ff0055'; 
+      ctxDisplay.lineWidth = 2;
+      
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = (y * cols + x) * 4;
+          const a = imgData[i+3];
+          
+          let isMatch = false;
+          if (hoverColor === 'transparent' && a < 10) isMatch = true;
+          else if (a >= 10) {
+             const hex = rgbToHex(imgData[i], imgData[i+1], imgData[i+2]);
+             if (hex === hoverColor) isMatch = true;
+          }
+          if (isMatch) ctxDisplay.strokeRect(x * displayScale + 1, y * displayScale + 1, displayScale - 2, displayScale - 2);
+        }
+      }
+    }
+
+    ctxDisplay.strokeStyle = 'rgba(0,0,0,0.1)';
+    ctxDisplay.lineWidth = 1;
+    for (let i = 0; i <= cols; i++) { ctxDisplay.beginPath(); ctxDisplay.moveTo(i * displayScale, 0); ctxDisplay.lineTo(i * displayScale, displayCanvas.height); ctxDisplay.stroke(); }
+    for (let i = 0; i <= rows; i++) { ctxDisplay.beginPath(); ctxDisplay.moveTo(0, i * displayScale); ctxDisplay.lineTo(displayCanvas.width, i * displayScale); ctxDisplay.stroke(); }
+  }
+
+  // ================= 画笔核心算法 (修复偏移) =================
+  function getGridPos(e) {
+    const rect = displayCanvas.getBoundingClientRect();
+    
+    // 【核心修复】使用实际显示比例映射，彻底告别任何情况下的偏移！
+    const scaleX = cols / rect.width;
+    const scaleY = rows / rect.height;
+
+    return { 
+      x: Math.floor((e.clientX - rect.left) * scaleX), 
+      y: Math.floor((e.clientY - rect.top) * scaleY) 
+    };
+  }
+
+  function saveUndoState() {
+    undoStack.push(ctxWork.getImageData(0, 0, cols, rows));
+    if (undoStack.length > 30) undoStack.shift();
+  }
+
+  btnUndo.addEventListener('click', () => {
+    if (undoStack.length > 0) {
+      ctxWork.putImageData(undoStack.pop(), 0, 0);
+      renderDisplay();
+      generatePalette();
+      updateCode();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); btnUndo.click(); }
+  });
+
+  displayCanvas.addEventListener('mousedown', (e) => { 
+    const pos = getGridPos(e);
+    if (pos.x < 0 || pos.x >= cols || pos.y < 0 || pos.y >= rows) return;
+
+    if (toolMode === 'eyedropper') {
+      const pixel = ctxWork.getImageData(pos.x, pos.y, 1, 1).data;
+      if (pixel[3] < 10) setColor('transparent');
+      else setColor(rgbToHex(pixel[0], pixel[1], pixel[2]));
+      setTool('brush'); 
+      return;
+    }
+
+    isDrawing = true; 
+    lastPos = pos; 
+    saveUndoState(); 
+    paint(pos); 
+  });
+
+  displayCanvas.addEventListener('mousemove', (e) => { 
+    if (!isDrawing) return;
+    const pos = getGridPos(e);
+    if (pos.x < 0 || pos.x >= cols || pos.y < 0 || pos.y >= rows) return;
+
+    // 用 Bresenham 算法画直线，防止鼠标滑太快产生断点
+    drawLine(lastPos.x, lastPos.y, pos.x, pos.y);
+    lastPos = pos;
+  });
+
+  window.addEventListener('mouseup', () => { 
+    if(isDrawing) { 
+      isDrawing = false; 
+      lastPos = null;
+      updateCode(); 
+      generatePalette(); 
+    } 
+  });
+
+  function drawLine(x0, y0, x1, y1) {
+    let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1; 
+    let err = dx + dy, e2; 
+    
+    while (true) { 
+      paint({x: x0, y: y0});
+      if (x0 === x1 && y0 === y1) break;
+      e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; } 
+      if (e2 <= dx) { err += dx; y0 += sy; } 
+    }
+  }
+
+  function paint(pos) {
+    if (toolMode === 'eraser' || currentColor === 'transparent') {
+      ctxWork.clearRect(pos.x, pos.y, 1, 1);
+    } else {
+      ctxWork.fillStyle = currentColor;
+      ctxWork.fillRect(pos.x, pos.y, 1, 1);
+    }
+    renderDisplay();
+  }
+
+  // ================= 代码生成 =================
+  function updateCode() {
+    const imgData = ctxWork.getImageData(0, 0, cols, rows).data;
+    let boxShadows = [];
+    const scale = 10;
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const index = (y * cols + x) * 4;
+        if (imgData[index + 3] < 10) continue; 
+        const hex = rgbToHex(imgData[index], imgData[index+1], imgData[index+2]);
+        boxShadows.push(`${x * scale}px ${y * scale}px 0 0 ${hex}`);
+      }
+    }
+
+    const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>我的像素画</title>
+<style>
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background-color: #ffffff; }
+  .pixel-art { width: ${scale}px; height: ${scale}px; box-shadow: ${boxShadows.join(',\n      ')}; }
+</style>
+</head>
+<body><div class="pixel-art"></div></body>
+</html>`;
+
+    output.value = html;
+    downloadBtn.disabled = false;
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    const blob = new Blob([output.value], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'my-pixel-art.html';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  });
+
+  function rgbToHex(r, g, b) { return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase(); }
+  function hexToRgb(hex) { const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : {r:0,g:0,b:0}; }
+
+  setColor('#FFFFFF'); 
+  setTool('brush');
+</script>
+
+</body>
+</html>

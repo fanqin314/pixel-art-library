@@ -1,0 +1,41 @@
+【The Power Jeans】GitHub: github.com/kazza-dev/ThePowerJeans（原作者 Keving Andrades）
+线上版: https://thepowerjeans.vercel.app （Vercel 国内线路不稳，打不开就本地跑）
+
+★ 本地运行（已验证可行，npm install 需要跳过脚本）：
+  npm install --ignore-scripts --registry=https://registry.npmmirror.com
+  npm run dev
+  → 浏览器打开 http://127.0.0.1:4321/
+  为什么加 --ignore-scripts：esbuild 的 postinstall 要调 cmd.exe，在受限环境里会被拦；
+  它的平台二进制是可选依赖包 @esbuild/win32-x64，正常会被一起装上，esbuild 照常可用。
+
+★ 这游戏到底是什么（实测跑完一局）：
+  玩法就是 Flappy Bird —— 点击/空格上飞、过上下管道、撞到死、SCORE/BEST。
+  全部逻辑在 src/components/Canvas.tsx 一个文件（342 行 React）。
+  视觉：中间是 Flappy 画布（650×550，蓝粉像素城市）；GAME OVER 画面是五位成员的眼睛；
+  网页四周是官网渲染图做的飞天小女警版成员形象（星星、兔耳、护目镜）。
+  难度 EASY/MEDIUM/HARD 三个常量控制（randomnessLimiter/speed/sortInterval/gap）。
+  没有拖尾、没有五人切换、没有商店、没有排行榜 —— 和 NewJeans SuperGirls 不是一回事。
+
+结构：
+  src/components/Canvas.tsx     ← 游戏本体（全部逻辑）
+  src/sections/Game.astro       ← 页面拼装
+  public/in-game-assets/sprite_sheet.png  ← 精灵图（1572×550，所有图都在里面）
+  public/in-game-assets/pj.mp3           ← 配乐
+  public/fonts/Upheaval.ttf               ← UI 字体
+  src/assets/ppj_bg.jpg / ppj_renders.webp ← 官网背景与人物渲染图
+
+可借鉴：①精灵图 sx/sy 切帧 ②背景无缝滚动（同一张画两遍）③难度参数表
+注意：素材取自 NewJeans 官方商城与 DeviantArt，IP 归属他人，仅供学习参考。
+
+★ 难度调节（已把默认改成简单档）
+  位置：src/components/Canvas.tsx 顶部 CONSTANTS 区
+  difficult = HARD  → 改成 EASY 就是默认简单档（已改）
+  EASY: speed -2.6（原 -4）      管道左移速度，越小越慢
+        sortInterval 1600（原1200）管道生成间隔(ms)，越大越稀疏
+        gap 2.2（原 3）          ★反直觉：gap 越大开口越小
+        gravity .45（原 .6）     下落加速度，越小越飘
+  两个关键换算：
+    通道开口宽 = (画布高 550 / gap) / 2   → 2.2 时约 125px（原 78px）
+    一次跳跃高 = flight² / (2 × gravity)   → 90px（原 67px）
+  想再简单：gravity 调到 .3、gap 调到 1.8、speed 调到 -2
+  想更难：  把 difficult 改回 HARD

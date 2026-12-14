@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素画工作台 · 取色 / 修图 / 压缩 / 导出</title>
+<style>
+:root{
+  --bg:#FCFCFB; --panel:#FFFFFF; --line:#E7E9E7; --line2:#EFE3E8;
+  --ink:#3F3A3C; --ink2:#6E6670; --ink3:#A79FA5;
+  --acc:#8A4A68; --acc-l:#FFF4F8; --acc-b:#E7D7DF;
+  --ok:#3E8E6E; --warn:#B87830; --danger:#C24A55;
+  --r:14px; --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;color:var(--ink);
+  font:13px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  background:
+    radial-gradient(900px 480px at 50% -12%, #F4F0F1 0%, rgba(244,240,241,0) 62%),
+    var(--bg);
+  display:flex;flex-direction:column;min-height:100%;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{margin:0;font-weight:600}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.lg{width:24px;height:24px;stroke-width:1.5}
+
+/* ---------- 顶栏 ---------- */
+.top{display:flex;align-items:center;gap:14px;padding:14px 18px 10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:30px;height:30px;border-radius:9px;flex:none;
+  background:linear-gradient(160deg,#B36D8C,#8A4A68);position:relative;
+  box-shadow:0 3px 10px rgba(138,74,104,.28)}
+.logo::before,.logo::after{content:"";position:absolute;width:7px;height:7px;background:#FFF4F8;border-radius:2px}
+.logo::before{left:6px;top:6px;box-shadow:9px 0 0 #FFD7E4,0 9px 0 #FFD7E4,9px 9px 0 #FFF4F8}
+.logo::after{display:none}
+.brand h1{font-size:17px;letter-spacing:.3px}
+.brand .sub{font-size:11.5px;color:var(--ink3);border-left:1px solid var(--line2);padding-left:10px;margin-left:2px}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.chip{font-size:11.5px;color:var(--acc);background:var(--acc-l);border:1px solid var(--acc-b);
+  border-radius:20px;padding:4px 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- 按钮 ---------- */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--acc-b);background:#fff;
+  color:var(--acc);border-radius:9px;padding:7px 12px;font-size:12.5px;font-family:inherit;
+  cursor:pointer;transition:.15s ease;white-space:nowrap}
+.btn:hover{background:var(--acc-l);border-color:#DCC2CE}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(160deg,#9A5571,#8A4A68);border-color:#8A4A68;color:#fff;
+  box-shadow:0 3px 10px rgba(138,74,104,.24)}
+.btn.primary:hover{background:linear-gradient(160deg,#A8607C,#94506F)}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:8px}
+
+/* ---------- 三栏 ---------- */
+.app{flex:1;min-height:0;display:grid;grid-template-columns:296px minmax(0,1fr) 336px;
+  gap:12px;padding:0 18px 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:0 2px 12px rgba(120,70,95,.05);padding:13px 13px 15px;min-height:0;
+  display:flex;flex-direction:column;gap:10px;overflow:auto}
+.pt{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);margin-top:2px}
+.pt .num{width:19px;height:19px;border-radius:50%;background:var(--acc-l);color:var(--acc);
+  font-size:11px;display:grid;place-items:center;border:1px solid var(--acc-b);flex:none}
+.hint{font-size:11px;color:var(--ink3)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grow{flex:1}
+
+/* ---------- 拖放 / 输入 ---------- */
+.drop{min-height:88px;border:1.5px dashed var(--acc-b);border-radius:11px;background:#FEFCFD;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:16px 10px;cursor:pointer;transition:.15s;color:var(--ink2);text-align:center}
+.drop:hover,.drop.over{background:var(--acc-l);border-color:#D9A9BE;color:var(--acc)}
+.drop b{font-size:12.5px;color:var(--acc)}
+.drop span{font-size:11px;color:var(--ink3)}
+.code{width:100%;font:11.5px/1.5 var(--mono);color:#4A4046;background:#FBFAFA;
+  border:1px solid var(--line);border-radius:9px;padding:8px 9px;resize:vertical;
+  outline:none;transition:.15s}
+.code:focus{border-color:var(--acc-b);background:#fff;box-shadow:0 0 0 3px rgba(138,74,104,.07)}
+#paste{height:74px}
+#out{flex:1;min-height:132px;resize:none;color:#584D53}
+.lbl{font-size:11.5px;color:var(--ink2);margin-top:2px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field>label{font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.field label b{color:var(--acc);font-variant-numeric:tabular-nums}
+input[type=number]{width:82px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;
+  font:12.5px var(--mono);color:var(--ink);outline:none;background:#FBFAFA}
+input[type=number]:focus{border-color:var(--acc-b);background:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:#EDE5E8;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  background:#fff;border:2px solid var(--acc);cursor:pointer;box-shadow:0 1px 4px rgba(138,74,104,.3)}
+select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:12.5px inherit;
+  color:var(--ink);background:#FBFAFA;outline:none;cursor:pointer}
+select:focus{border-color:var(--acc-b);background:#fff}
+.gridrow{display:flex;align-items:center;gap:8px}
+.gridrow input[type=range]{flex:1;min-width:0}
+.gridrow input[type=number]{width:62px;text-align:center;padding:5px 4px}
+#lockRatio{flex:none;font-size:11px;line-height:1;opacity:.5}
+#lockRatio.on{opacity:1;border-color:var(--acc);color:var(--acc);background:var(--acc-l)}
+.tag{font-size:11px;color:var(--ink2);background:#F7F4F5;border:1px solid var(--line2);
+  border-radius:20px;padding:3px 9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* 容差—色数曲线 */
+.curvebox{position:relative;margin:3px 0 1px;height:98px;border:1px solid var(--line);border-radius:10px;
+  background:linear-gradient(180deg,#FFFDFD,#FCFAFA);overflow:hidden}
+.curvebox canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.curvebox.done canvas{cursor:pointer}
+.curvebox.mini{height:48px}
+.curve-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:var(--ink3);pointer-events:none;padding:0 16px;text-align:center;line-height:1.5}
+
+/* ---------- 中栏 ---------- */
+.mid{gap:0;padding:0;overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:5px;padding:9px 10px;border-bottom:1px solid var(--line);
+  flex-wrap:wrap;background:linear-gradient(180deg,#FFFDFD,#FFF9FA)}
+.tools{display:flex;gap:4px}
+.tbtn{width:31px;height:31px;display:grid;place-items:center;border:1px solid transparent;
+  border-radius:9px;background:transparent;color:var(--ink2);cursor:pointer;transition:.13s;padding:0}
+.tbtn:hover{background:var(--acc-l);color:var(--acc);border-color:var(--acc-b)}
+.tbtn.on{background:linear-gradient(160deg,#9A5571,#8A4A68);color:#fff;border-color:#8A4A68;
+  box-shadow:0 2px 7px rgba(138,74,104,.25)}
+.tbtn.soft.on{background:var(--acc-l);color:var(--acc);border-color:var(--acc-b);box-shadow:none}
+.tbtn:disabled{opacity:.35;cursor:not-allowed;background:transparent;color:var(--ink3);box-shadow:none}
+.sep{width:1px;height:20px;background:var(--line2);margin:0 3px}
+.cur{display:flex;align-items:center;gap:6px;padding-left:4px}
+.cur input[type=color]{width:28px;height:28px;padding:0;border:1px solid var(--acc-b);border-radius:8px;
+  background:#fff;cursor:pointer;overflow:hidden}
+.cur input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+.cur input[type=color]::-webkit-color-swatch{border:none;border-radius:5px}
+.cur span{font:11.5px var(--mono);color:var(--ink2)}
+.zoom{display:flex;align-items:center;gap:3px;margin-left:auto}
+.zoom b{font:11.5px var(--mono);color:var(--ink2);min-width:34px;text-align:center}
+
+.stage{position:relative;flex:1;min-height:0;overflow:auto;padding:16px;display:flex;
+  background-color:#FDFDFC;
+  background-image:
+    linear-gradient(45deg,#EFEDEE 25%,transparent 25%),
+    linear-gradient(-45deg,#EFEDEE 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#EFEDEE 75%),
+    linear-gradient(-45deg,transparent 75%,#EFEDEE 75%);
+  background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0}
+#cv{margin:auto;image-rendering:pixelated;border-radius:4px;box-shadow:0 4px 18px rgba(120,70,95,.12),0 0 0 1px rgba(160,120,140,.16);
+  cursor:crosshair;display:block}
+#cv.pick{cursor:copy}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:7px;color:var(--ink3);pointer-events:none;text-align:center;padding:20px}
+.empty b{font-size:13px;color:var(--ink2);font-weight:600}
+.empty span{font-size:11.5px}
+.status{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--ink3);background:#FFFDFD}
+.status .dot{width:5px;height:5px;border-radius:50%;background:var(--acc-b)}
+
+/* ---------- 调色板 ---------- */
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));grid-auto-rows:auto;align-items:start;gap:7px;
+  min-height:44px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#FBFAFA;
+  align-content:start}
+.sw{position:relative;aspect-ratio:1/1;width:100%;align-self:start;border-radius:7px;border:1px solid rgba(0,0,0,.14);
+  background:var(--c);cursor:pointer;padding:0;transition:.12s;overflow:hidden}
+.sw:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(120,70,95,.18)}
+.sw.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc);z-index:2}
+.sw.sel::after{content:"";position:absolute;inset:0;
+  background:rgba(255,255,255,.20) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 13l4.5 4.5L19 6.5'/></svg>") center/13px no-repeat;
+  filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))}
+.sw.cur{outline:2px solid #fff;outline-offset:-4px}
+.sw .n{position:absolute;right:2px;bottom:2px;font:8px/1.1 var(--mono);letter-spacing:-.4px;color:#fff;
+  background:rgba(28,18,24,.62);padding:1px 2.5px;border-radius:4px;pointer-events:none;
+  text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.sw.trans{background:repeating-linear-gradient(45deg,#EFEDEE,#EFEDEE 4px,#fff 4px,#fff 8px)}
+
+/* ---------- 导出 ---------- */
+.tabs{display:flex;gap:4px;background:#F6F3F4;border:1px solid var(--line);border-radius:9px;padding:3px}
+.tab{flex:1;border:none;background:transparent;color:var(--ink2);font:12px inherit;padding:5px 0;
+  border-radius:7px;cursor:pointer;transition:.13s}
+.tab:hover{color:var(--acc)}
+.tab.on{background:#fff;color:var(--acc);box-shadow:0 1px 4px rgba(120,70,95,.1);font-weight:600}
+.meta{font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.meta b{color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);opacity:0;
+  background:rgba(58,44,52,.94);color:#fff;font-size:12.5px;padding:9px 16px;border-radius:10px;
+  display:flex;align-items:center;gap:7px;pointer-events:none;transition:.22s ease;z-index:99}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#E4DCDE;border-radius:6px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#D3C4C9;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+@media (max-width:1180px){
+  .app{grid-template-columns:1fr;grid-auto-rows:min-content}
+  .panel{max-height:none}
+  /* 单列时左栏会被拉满整宽，滑块和输入框跟着拉到一米长，收一下 */
+  .panel:first-child{max-width:560px}
+  .stage{min-height:420px}
+  .brand .sub{display:none}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M8 12l4 4 4-4"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4-9.5 9.5H6v-4z"/><path d="M13.5 6.5l4 4"/><path d="M6 20h12"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M15 4.5l4.5 4.5-8 8H7L3.5 13.5z"/><path d="M9 18h11"/><path d="M10.5 9l4.5 4.5"/></symbol>
+  <symbol id="i-dropper" viewBox="0 0 24 24"><path d="M14.5 4.5a2.5 2.5 0 0 1 3.5 0l1.5 1.5a2.5 2.5 0 0 1 0 3.5L12 17l-3.5.5L9 14z"/><path d="M5 19l3-1"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9H9"/><path d="M8.5 5.5l-4 4 4 4"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M19.5 9.5H9a4.5 4.5 0 0 0 0 9h6"/><path d="M15.5 5.5l4 4-4 4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 3v13a2 2 0 0 0 2 2h13"/><path d="M3 6h13a2 2 0 0 1 2 2v13"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><path d="M4 6h5l4 6-4 6H4"/><path d="M20 6h-5l-4 6 4 6h5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-bg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 20L20 4"/><path d="M12 4v16"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo"></span>
+    <h1>像素画工作台</h1>
+    <span class="sub">取色 · 修图 · 压缩 · 导出</span>
+  </div>
+  <div class="top-right">
+    <span class="chip" id="chip">32 × 32 · 0 色</span>
+    <button class="btn primary" id="btnImport"><svg class="ico"><use href="#i-upload"/></svg>导入图片</button>
+    <input type="file" id="file" accept="image/*,.svg" hidden>
+  </div>
+</header>
+
+<main class="app">
+
+  <!-- ① 取材 -->
+  <section class="panel">
+    <h2 class="pt"><span class="num">1</span>取材</h2>
+    <div class="drop" id="drop">
+      <svg class="ico lg"><use href="#i-image"/></svg>
+      <b>拖图片到这里</b>
+      <span>PNG / JPG / SVG，或点击选择</span>
+    </div>
+
+    <span class="lbl">粘贴 box-shadow 或 SVG 代码</span>
+    <textarea id="paste" class="code" spellcheck="false"
+      placeholder="&lt;div style=&quot;box-shadow: 0px 0px 0 0 #E43790, 10px 0px 0 0 #7E3BA4 ...&quot;&gt;
+或直接粘一整段 &lt;svg&gt;…&lt;/svg&gt;"></textarea>
+    <div class="row">
+      <button class="btn" id="btnParse"><svg class="ico"><use href="#i-crop"/></svg>解析代码</button>
+      <span class="hint">Ctrl + Enter</span>
+      <button class="btn sm" id="btnDemo" title="载入示例"><svg class="ico"><use href="#i-bg"/></svg>示例</button>
+    </div>
+
+    <h2 class="pt"><span class="num">2</span>网格与清理</h2>
+    <div class="field">
+      <label>网格宽 × 高（格）</label>
+      <div class="gridrow" style="gap:6px">
+        <input type="number" id="colNum" value="32" min="1" max="512" title="宽度格数" style="flex:1;width:auto">
+        <span style="color:var(--ink3)">×</span>
+        <input type="number" id="rowNum" value="32" min="1" max="512" title="高度格数" style="flex:1;width:auto">
+        <button class="btn sm" id="lockRatio" title="锁住图片原始宽高比" style="padding:5px 8px">🔒 比例</button>
+      </div>
+      <div class="gridrow">
+        <input type="range" id="baseRange" min="4" max="120" value="32" title="最长边快捷调节">
+        <input type="number" id="baseSize" value="32" min="4" max="200" title="最长边格数">
+      </div>
+      <div class="row">
+        <button class="btn sm" id="btnNative" disabled><svg class="ico"><use href="#i-fit"/></svg>原生网格</button>
+        <span class="tag" id="nativeTag">—</span>
+      </div>
+      <span class="hint" id="gridHint">导入图片后自动识别原生格数</span>
+    </div>
+    <div class="field">
+      <label>合并容差 <b id="tolVal">15</b></label>
+      <input type="range" id="tol" min="0" max="100" value="15">
+      <div class="curvebox" id="curveBox" title="横轴：合并容差　纵轴：颜色数量　橙点：色数掉得最陡的位置，点一下直接跳过去（按图源原样估算，不含手改的格子）">
+        <canvas id="curve"></canvas>
+        <span class="curve-empty" id="curveEmpty">导入图片后显示色数曲线</span>
+      </div>
+      <span class="hint" id="curveHint">横轴容差 · 纵轴色数 · 橙点最陡</span>
+    </div>
+    <div class="field">
+      <label>白底处理</label>
+      <select id="whiteMode">
+        <option value="edge">只去边缘连通白（保留眼白）</option>
+        <option value="all">去掉所有纯白</option>
+        <option value="none">保留白底</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnResample"><svg class="ico"><use href="#i-grid"/></svg>重采样</button>
+      <button class="btn" id="btnCrop"><svg class="ico"><use href="#i-crop"/></svg>裁空边</button>
+    </div>
+    <span class="hint" id="srcHint">还没有载入图源</span>
+  </section>
+
+  <!-- ② 编辑 -->
+  <section class="panel mid">
+    <div class="toolbar">
+      <div class="tools">
+        <button class="tbtn on" data-tool="brush" title="画笔 (B)"><svg class="ico"><use href="#i-brush"/></svg></button>
+        <button class="tbtn" data-tool="eraser" title="橡皮 (E)"><svg class="ico"><use href="#i-eraser"/></svg></button>
+        <button class="tbtn" data-tool="pick" title="取色器 (I)"><svg class="ico"><use href="#i-dropper"/></svg></button>
+      </div>
+      <div class="sep"></div>
+      <button class="tbtn" id="btnUndo" title="撤销 (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg></button>
+      <button class="tbtn" id="btnRedo" title="重做 (Ctrl+Shift+Z)"><svg class="ico"><use href="#i-redo"/></svg></button>
+      <button class="tbtn" id="btnClear" title="清空画布"><svg class="ico"><use href="#i-trash"/></svg></button>
+      <div class="sep"></div>
+      <label class="cur">
+        <input type="color" id="colorPick" value="#FFFFFF">
+        <span id="curHex">#FFFFFF</span>
+      </label>
+      <div class="zoom">
+        <button class="tbtn" id="zOut" title="缩小"><svg class="ico"><use href="#i-minus"/></svg></button>
+        <b id="zLabel">10×</b>
+        <button class="tbtn" id="zIn" title="放大"><svg class="ico"><use href="#i-plus"/></svg></button>
+        <button class="tbtn" id="zFit" title="适应窗口"><svg class="ico"><use href="#i-fit"/></svg></button>
+        <button class="tbtn soft on" id="gridToggle" title="网格线"><svg class="ico"><use href="#i-grid"/></svg></button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="empty" id="empty">
+        <svg class="ico lg" style="opacity:.5"><use href="#i-image"/></svg>
+        <b>还没有像素图</b>
+        <span>拖一张图进来，或把 box-shadow / SVG 代码贴到左边</span>
+      </div>
+    </div>
+
+    <div class="status">
+      <span class="dot"></span><span id="status">画笔：左键涂色拖动连线；右键取色</span>
+      <span class="grow"></span>
+      <span id="cursorInfo" class="meta">—</span>
+    </div>
+  </section>
+
+  <!-- ③ 调色板 + ④ 导出 -->
+  <section class="panel">
+    <h2 class="pt"><span class="num">3</span>调色板
+      <span class="hint" style="margin-left:auto">Shift 点选多个</span>
+    </h2>
+    <div class="pal" id="pal"></div>
+    <div class="row">
+      <button class="btn sm" id="btnMerge" disabled><svg class="ico"><use href="#i-merge"/></svg>合并选中</button>
+      <button class="btn sm" id="btnSwap" disabled><svg class="ico"><use href="#i-swap"/></svg>换成当前色</button>
+    </div>
+
+    <h2 class="pt"><span class="num">4</span>导出</h2>
+    <div class="tabs">
+      <button class="tab on" data-tab="svg">SVG</button>
+      <button class="tab" data-tab="html">HTML</button>
+      <button class="tab" data-tab="json">JSON</button>
+      <button class="tab" data-tab="game">游戏</button>
+    </div>
+    <div class="row" id="gameNameRow" style="display:none">
+      <label style="flex:0 0 auto">元素名</label>
+      <input type="text" id="gameName" value="new_prop" style="flex:1;width:auto"
+             placeholder="如 bunny / brick / pipe_cap">
+    </div>
+    <textarea id="out" class="code" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn" id="btnCopy"><svg class="ico"><use href="#i-copy"/></svg>复制</button>
+      <button class="btn primary" id="btnDl"><svg class="ico"><use href="#i-download"/></svg>下载</button>
+      <button class="btn" id="btnPng"><svg class="ico"><use href="#i-image"/></svg>PNG</button>
+    </div>
+    <span class="meta" id="outMeta">—</span>
+  </section>
+</main>
+
+<div class="toast" id="toast"><svg class="ico"><use href="#i-check"/></svg><span id="toastText">好</span></div>
+
+<script>
+/* ============================================================
+   状态
+   ============================================================ */
+const st = {
+  cols: 32, rows: 32,
+  grid: new Array(32 * 32).fill(null),   // null = 透明，否则 '#RRGGBB'
+  scale: 12, autoFit: true,
+  tool: 'brush', color: '#FFFFFF',
+  sel: new Set(),
+  hover: null, hoverColor: null,
+  gridOn: true,
+  undo: [], redo: [],
+  img: null,            // 原始图片
+  native: null,         // 图自带的网格 {cell,cols,rows,x0,y0}
+  rawGrid: null,        // 采样后、未量化的原始网格（算色数曲线用）
+  curve: null,          // {pts:[{tol,n}], max, knee, steep}
+  curveHover: null,     // 鼠标停在哪一档容差
+  curveMap: null,       // 绘图区坐标映射
+  tab: 'svg',
+  dirty: true
+};
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const stage = document.getElementById('stage');
+const palEl = document.getElementById('pal');
+const outEl = document.getElementById('out');
+
+/* ============================================================
+   小工具
+   ============================================================ */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a; }
+function rgbToHex(r, g, b) { return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase(); }
+function hexToRgb(h) {
+  let s = h.replace('#', '');
+  if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+  const n = parseInt(s.slice(0, 6), 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+function lum(h) { const c = hexToRgb(h); return c.r * 0.299 + c.g * 0.587 + c.b * 0.114; }
+function isNearWhite(h) { const c = hexToRgb(h); return c.r >= 243 && c.g >= 243 && c.b >= 243; }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastText').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 1600);
+}
+const idx = (x, y) => y * st.cols + x;
+const get = (x, y) => (x >= 0 && y >= 0 && x < st.cols && y < st.rows) ? st.grid[idx(x, y)] : null;
+
+/* ============================================================
+   渲染
+   ============================================================ */
+function fitScale() {
+  const r = stage.getBoundingClientRect();
+  const pad = 34;
+  const s = Math.floor(Math.min((r.width - pad) / st.cols, (r.height - pad) / st.rows));
+  st.scale = clamp(s || 10, 3, 40);
+  st.autoFit = true;
+}
+
+function render() {
+  const s = st.scale, W = st.cols * s, H = st.rows * s;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = false;
+
+  for (let y = 0; y < st.rows; y++) {
+    for (let x = 0; x < st.cols; x++) {
+      const c = st.grid[idx(x, y)];
+      if (!c) continue;
+      ctx.fillStyle = c;
+      ctx.fillRect(x * s, y * s, s, s);
+    }
+  }
+
+  // 网格线
+  if (st.gridOn && s >= 6) {
+    ctx.strokeStyle = 'rgba(60,40,50,.11)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= st.cols; x++) { ctx.moveTo(x * s + .5, 0); ctx.lineTo(x * s + .5, H); }
+    for (let y = 0; y <= st.rows; y++) { ctx.moveTo(0, y * s + .5); ctx.lineTo(W, y * s + .5); }
+    ctx.stroke();
+  }
+
+  // 悬停高亮（调色板里指着一个颜色时，标出画面上所有同色格）
+  if (st.hoverColor) {
+    ctx.strokeStyle = st.hoverColor === 'transparent' ? '#C9A0B3' : '#FF3D8B';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < st.rows; y++) {
+      for (let x = 0; x < st.cols; x++) {
+        const c = st.grid[idx(x, y)];
+        const hit = st.hoverColor === 'transparent' ? !c : c === st.hoverColor;
+        if (hit) ctx.strokeRect(x * s + 1, y * s + 1, s - 2, s - 2);
+      }
+    }
+  }
+
+  // 光标格预览
+  if (st.hover && !st.hoverColor) {
+    const { x, y } = st.hover;
+    if (st.tool === 'brush' && st.color !== 'transparent') {
+      ctx.globalAlpha = .38; ctx.fillStyle = st.color;
+      ctx.fillRect(x * s, y * s, s, s); ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = 'rgba(138,74,104,.85)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x * s + .75, y * s + .75, s - 1.5, s - 1.5);
+  }
+
+  document.getElementById('empty').style.display = st.grid.some(Boolean) ? 'none' : 'flex';
+  document.getElementById('zLabel').textContent = s + '×';
+}
+
+/* ============================================================
+   提交：改完数据统一刷新
+   ============================================================ */
+function commit(full) {
+  render();
+  if (full !== false) { buildPalette(); st.dirty = true; updateOutput(); }
+  updateChip();
+}
+function updateChip() {
+  const colors = new Set(st.grid.filter(Boolean));
+  document.getElementById('chip').textContent = st.cols + ' × ' + st.rows + ' · ' + colors.size + ' 色';
+  const empty = colors.size === 0;
+  ['btnCopy', 'btnDl', 'btnPng'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.disabled = empty;
+  });
+}
+function updateOutput() {
+  const txt = st.tab === 'svg' ? buildSVG() : st.tab === 'html' ? buildHTML()
+              : st.tab === 'game' ? buildGame() : buildJSON();
+  outEl.value = txt;
+  const kb = (new Blob([txt]).size / 1024).toFixed(1);
+  document.getElementById('outMeta').textContent =
+    st.cols + '×' + st.rows + ' · ' + kb + ' KB · ' + st.tab.toUpperCase();
+}
+
+/* ============================================================
+   撤销 / 重做
+   ============================================================ */
+function snapshot() {
+  st.undo.push({ cols: st.cols, rows: st.rows, grid: st.grid.slice() });
+  if (st.undo.length > 40) st.undo.shift();
+  st.redo.length = 0;
+  updateUndoBtns();
+}
+function resetHistory() { st.undo.length = 0; st.redo.length = 0; updateUndoBtns(); }
+function updateUndoBtns() {
+  document.getElementById('btnUndo').disabled = !st.undo.length;
+  document.getElementById('btnRedo').disabled = !st.redo.length;
+}
+function doUndo() {
+  if (!st.undo.length) return;
+  st.redo.push({ cols: st.cols, rows: st.rows, grid: st.grid.slice() });
+  const s = st.undo.pop();
+  st.cols = s.cols; st.rows = s.rows; st.grid = s.grid;
+  updateUndoBtns(); commit(); syncGridInputs();
+}
+function doRedo() {
+  if (!st.redo.length) return;
+  st.undo.push({ cols: st.cols, rows: st.rows, grid: st.grid.slice() });
+  const s = st.redo.pop();
+  st.cols = s.cols; st.rows = s.rows; st.grid = s.grid;
+  updateUndoBtns(); commit(); syncGridInputs();
+}
+
+/* ============================================================
+   调色板
+   ============================================================ */
+function paletteData() {
+  const m = new Map();
+  for (const c of st.grid) if (c) m.set(c, (m.get(c) || 0) + 1);
+  return [...m.entries()].sort((a, b) => lum(a[0]) - lum(b[0]));
+}
+function buildPalette() {
+  palEl.innerHTML = '';
+  const list = paletteData();
+  if (!list.length) {
+    const p = document.createElement('span');
+    p.className = 'hint'; p.textContent = '暂无颜色';
+    palEl.appendChild(p); syncColorButtons(); return;
+  }
+  // 透明格也放一个
+  if (st.grid.some(c => !c)) {
+    const b = document.createElement('button');
+    b.className = 'sw trans'; b.dataset.color = 'transparent'; b.title = '透明';
+    b.onclick = e => pickSwatch('transparent', e);
+    b.onmouseenter = () => { st.hoverColor = 'transparent'; render(); };
+    b.onmouseleave = () => { st.hoverColor = null; render(); };
+    if (st.color === 'transparent') b.classList.add('cur');
+    palEl.appendChild(b);
+  }
+  for (const [c, n] of list) {
+    const b = document.createElement('button');
+    b.className = 'sw'; b.style.setProperty('--c', c); b.dataset.color = c; b.title = c + ' · ' + n + ' 格';
+    const badge = document.createElement('span');
+    badge.className = 'n'; badge.textContent = n;
+    b.appendChild(badge);
+    if (st.sel.has(c)) b.classList.add('sel');
+    if (st.color === c) b.classList.add('cur');
+    b.onclick = e => pickSwatch(c, e);
+    b.onmouseenter = () => { st.hoverColor = c; render(); };
+    b.onmouseleave = () => { st.hoverColor = null; render(); };
+    palEl.appendChild(b);
+  }
+  syncColorButtons();
+}
+function pickSwatch(c, e) {
+  if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    if (st.sel.has(c)) st.sel.delete(c); else st.sel.add(c);
+    buildPalette();
+    return;
+  }
+  setColor(c);
+  setTool('brush');
+  buildPalette();
+}
+function setColor(c) {
+  st.color = c;
+  const hex = document.getElementById('curHex');
+  if (c === 'transparent') {
+    hex.textContent = '透明';
+    document.getElementById('colorPick').value = '#FFFFFF';
+  } else {
+    hex.textContent = c;
+    document.getElementById('colorPick').value = c;
+    if (st.tool === 'eraser') setTool('brush');
+  }
+  document.querySelectorAll('.sw').forEach(el => el.classList.toggle('cur', el.dataset.color === c));
+  syncColorButtons();
+}
+function syncColorButtons() {
+  document.getElementById('btnMerge').disabled = st.sel.size < 2;
+  const single = st.sel.size === 1 && [...st.sel][0] === st.color;
+  document.getElementById('btnSwap').disabled = st.sel.size < 1 || single;
+  if (st.sel.size >= 2) {
+    document.getElementById('btnMerge').textContent = '合并 ' + st.sel.size + ' 色 → ' + [...st.sel][0];
+  } else {
+    document.getElementById('btnMerge').innerHTML = '<svg class="ico"><use href="#i-merge"/></svg>合并选中';
+  }
+}
+
+/* ============================================================
+   工具
+   ============================================================ */
+function setTool(t) {
+  st.tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  cv.classList.toggle('pick', t === 'pick');
+  const tip = { brush: '画笔：左键涂色拖动连线；右键取色', eraser: '橡皮：擦成透明；右键取色', pick: '取色器：点一格把它设为当前色' };
+  document.getElementById('status').textContent = tip[t];
+}
+
+function cellAt(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * st.cols);
+  const y = Math.floor((e.clientY - r.top) / r.height * st.rows);
+  return (x >= 0 && y >= 0 && x < st.cols && y < st.rows) ? { x, y } : null;
+}
+function sampleAt(x, y) { return get(x, y); }
+
+function paint(x, y) {
+  const i = idx(x, y);
+  const next = (st.tool === 'eraser') ? null : st.color;
+  if (st.grid[i] === next) return;
+  st.grid[i] = next;
+  render();
+}
+function line(x0, y0, x1, y1) {
+  let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+  let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy, e2;
+  for (;;) {
+    paint(x0, y0);
+    if (x0 === x1 && y0 === y1) break;
+    e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+
+let drawing = false, last = null;
+
+cv.addEventListener('mousedown', e => {
+  if (!st.grid.some(Boolean) && !st.grid.length) return;
+  const p = cellAt(e); if (!p) return;
+  if (e.button === 2 || st.tool === 'pick') {           // 右键 / 取色器
+    const c = sampleAt(p.x, p.y);
+    setColor(c || 'transparent'); buildPalette();
+    if (st.tool === 'pick') setTool('brush');
+    return;
+  }
+  snapshot();
+  drawing = true; last = p;
+  paint(p.x, p.y);
+});
+cv.addEventListener('mousemove', e => {
+  const p = cellAt(e);
+  st.hover = p;
+  document.getElementById('cursorInfo').textContent = p ? (p.x + ', ' + p.y) : '—';
+  if (drawing && p) { line(last.x, last.y, p.x, p.y); last = p; }
+  else render();
+});
+cv.addEventListener('mouseleave', () => { st.hover = null; render(); });
+window.addEventListener('mouseup', () => {
+  if (!drawing) return;
+  drawing = false; last = null;
+  buildPalette(); st.dirty = true; updateOutput(); updateChip();
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* 滚轮缩放（Ctrl / ⌘ + 滚轮） */
+stage.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  st.autoFit = false;
+  st.scale = clamp(st.scale + (e.deltaY < 0 ? 1 : -1), 2, 48);
+  render();
+}, { passive: false });
+
+/* ============================================================
+   图片采样
+   ============================================================ */
+function loadFile(file) {
+  const isSvg = /svg/i.test(file.type) || /\.svg$/i.test(file.name);
+  if (isSvg) {
+    const fr = new FileReader();
+    fr.onload = () => {
+      try { fromSVGText(String(fr.result)); toast('已载入 SVG：' + file.name); }
+      catch (err) { toast('SVG 解析失败'); console.warn(err); }
+    };
+    fr.readAsText(file);
+    return;
+  }
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    st.img = img;
+    document.getElementById('srcHint').textContent = '图源：' + file.name + '（' + img.width + '×' + img.height + '）';
+    /* 先问图自己：你是几格？energy 只花一次，值回票价 */
+    let nat = null;
+    try { nat = detectNativeGrid(img); } catch (e) { nat = null; }
+    st.native = nat;
+    if (nat) {
+      const bs = document.getElementById('baseSize');
+      bs.max = Math.max(200, nat.cols);
+      bs.value = Math.max(nat.cols, nat.rows);
+      document.getElementById('baseRange').max = Math.max(120, Math.max(nat.cols, nat.rows));
+      setNativeUI(nat, true);
+    } else {
+      setNativeUI(null, false);
+      /* 无原生网格：按当前最长边与图片比例给出一组默认宽高 */
+      const b = parseInt(document.getElementById('baseSize').value) || 32;
+      const ar = img.width / img.height;
+      if (ar >= 1) { document.getElementById('colNum').value = b; document.getElementById('rowNum').value = Math.max(1, Math.round(b / ar)); }
+      else { document.getElementById('rowNum').value = b; document.getElementById('colNum').value = Math.max(1, Math.round(b * ar)); }
+    }
+    if (nat) { document.getElementById('colNum').value = nat.cols; document.getElementById('rowNum').value = nat.rows; }
+    resample({ exact: !!nat && parseInt(document.getElementById('baseSize').value) === Math.max(nat.cols, nat.rows) });
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('图片读不出来'); };
+  img.src = url;
+}
+
+/* 矢量来源（SVG / box-shadow）：网格是代码里写死的，不需要检测 */
+function setVectorUI() {
+  document.getElementById('nativeTag').textContent = '矢量直读';
+  document.getElementById('btnNative').disabled = true;
+  document.getElementById('gridHint').textContent = '矢量来源，网格已确定，无需采样';
+  /* 矢量来源没有“原图重新采样”这回事，曲线收起来 */
+  st.rawGrid = null; st.curve = null; st.curveHover = null;
+  const box = document.getElementById('curveBox');
+  if (box) box.classList.add('mini');
+  const te = document.getElementById('tol');
+  if (te) te.disabled = true;                 // 矢量来源不吃容差，别让人白拖
+  const ce = document.getElementById('curveEmpty');
+  if (ce) ce.textContent = '矢量来源 · 网格已确定';
+  const ch = document.getElementById('curveHint');
+  if (ch) ch.textContent = '矢量来源 · 色数由数据本身决定';
+  drawCurve();
+}
+
+/* 原生网格相关的界面状态 */
+function setNativeUI(nat, useNative) {
+  const tag = document.getElementById('nativeTag');
+  const btn = document.getElementById('btnNative');
+  const hint = document.getElementById('gridHint');
+  if (!nat) {
+    tag.textContent = '—';
+    btn.disabled = true;
+    hint.textContent = '像素边界不规整（照片或抗锯齿），按格数手动采样';
+    return;
+  }
+  tag.textContent = '原生 ' + nat.cols + '×' + nat.rows + ' · 每格 ' + nat.cell + 'px';
+  btn.disabled = false;
+  hint.textContent = useNative
+    ? '正按原生网格取色，零缩放零偏移'
+    : '点「原生网格」回到 ' + Math.max(nat.cols, nat.rows) + ' 格';
+}
+
+/* 图源自带网格的自动识别。
+   像素画被放大保存后，每格是边长 N 的实心方块：按 N 分块后，块内颜色应当一致。
+   于是拿「图宽高的公共因子」当候选，从大到小试，第一个块内一致率达标的就认为是原生网格。
+   这样 37×31 的素材放大 4 倍存成 PNG，一导入就直接是 37×31，不用人去猜。 */
+function detectNativeGrid(img) {
+  const w = img.width, h = img.height;
+  if (w < 16 || h < 16) return null;
+  if (w * h > 9e6) return null;                 // 太大的图不做，交给手动
+  const off = document.createElement('canvas');
+  off.width = w; off.height = h;
+  const o = off.getContext('2d', { willReadFrequently: true });
+  o.imageSmoothingEnabled = false;
+  o.drawImage(img, 0, 0);
+  let d;
+  try { d = o.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+
+  /* 先找内容外框：外面留了一圈白边的话，整除会失效 */
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      const a = d[i + 3];
+      const white = a < 8 || (d[i] > 246 && d[i + 1] > 246 && d[i + 2] > 246);
+      if (white) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return null;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+
+  const cands = [];
+  for (let c = 2; c <= Math.min(bw, bh) / 5; c++) {
+    if (bw % c === 0 && bh % c === 0) cands.push(c);
+  }
+  cands.sort((a, b) => b - a);                  // 从大往小试：40 会先于 20 命中
+
+  for (const c of cands) {
+    const cw = bw / c, ch = bh / c;
+    if (cw < 5 || ch < 5) continue;
+
+    /* 每块的中心色，后面既要判断块内一致，也要判断块与块之间是否真有边界 */
+    const cent = new Array(cw * ch);
+    for (let by = 0; by < ch; by++) {
+      for (let bx = 0; bx < cw; bx++) {
+        const mx = x0 + bx * c + (c >> 1), my = y0 + by * c + (c >> 1);
+        const mi = (my * w + mx) * 4;
+        cent[by * cw + bx] = [d[mi], d[mi + 1], d[mi + 2]];
+      }
+    }
+
+    let hit = 0, tot = 0, big = 0, edges = 0;
+    const QUART = [[.25, .25], [.75, .25], [.25, .75], [.75, .75]];
+    for (let by = 0; by < ch; by++) {
+      for (let bx = 0; bx < cw; bx++) {
+        const [mr, mg, mb] = cent[by * cw + bx];
+        /* 块内四个 1/4 处取样，避开抗锯齿的边 */
+        for (const [fx, fy] of QUART) {
+          const px = x0 + bx * c + Math.floor(c * fx), py = y0 + by * c + Math.floor(c * fy);
+          const i = (py * w + px) * 4;
+          const dd = Math.abs(d[i] - mr) + Math.abs(d[i + 1] - mg) + Math.abs(d[i + 2] - mb);
+          tot++; if (dd <= 30) hit++;
+        }
+        /* 与右、下邻块的色差：像素画的网格边界一定是「要么一样，要么差很多」，
+           照片/渐变的相邻块只差一点点，靠这一条把连续图像挡在外面 */
+        const nb = [[bx + 1, by], [bx, by + 1]];
+        for (const [nx, ny] of nb) {
+          if (nx >= cw || ny >= ch) continue;
+          const q = cent[ny * cw + nx];
+          edges++;
+          if (Math.abs(q[0] - mr) + Math.abs(q[1] - mg) + Math.abs(q[2] - mb) > 90) big++;
+        }
+      }
+      if (by > 36 && (hit / tot < 0.7 || big / edges < 0.02)) break;   // 前几十行就不像，提前放弃
+    }
+    if (tot && hit / tot >= 0.94 && edges && big / edges >= 0.03) {
+      return { cell: c, cols: cw, rows: ch, x0, y0, score: hit / tot, edge: big / edges };
+    }
+  }
+  return null;
+}
+
+function resample(opts) {
+  if (!st.img) { toast('先导一张图'); return; }
+  const cbox = document.getElementById('curveBox');
+  if (cbox) cbox.classList.remove('mini');
+  const tel = document.getElementById('tol');
+  if (tel) tel.disabled = false;
+  const base = clamp(parseInt(document.getElementById('baseSize').value) || 32, 4, 200);
+  const tol = parseInt(document.getElementById('tol').value) || 0;
+  const mode = document.getElementById('whiteMode').value;
+  const nat = st.native;
+  /* 填的格数正好就是原生格数 → 按块中心取色，一比一还原，不会有缩放漂移 */
+  const exact = !!(opts && opts.exact && nat && nat.cell >= 2);
+
+  let cols, rows, g;
+  if (exact) {
+    cols = nat.cols; rows = nat.rows;
+    g = new Array(cols * rows).fill(null);
+    const off = document.createElement('canvas');
+    off.width = st.img.width; off.height = st.img.height;
+    const o = off.getContext('2d', { willReadFrequently: true });
+    o.imageSmoothingEnabled = false;
+    o.drawImage(st.img, 0, 0);
+    const d = o.getImageData(0, 0, off.width, off.height).data;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const px = nat.x0 + x * nat.cell + (nat.cell >> 1);
+      const py = nat.y0 + y * nat.cell + (nat.cell >> 1);
+      const i = (py * off.width + px) * 4;
+      if (d[i + 3] < 128) continue;
+      g[y * cols + x] = rgbToHex(d[i], d[i + 1], d[i + 2]);
+    }
+  } else {
+    const locked = document.getElementById('lockRatio').classList.contains('on');
+    if (locked) {
+      const ar = st.img.width / st.img.height;
+      if (ar >= 1) { cols = base; rows = Math.max(1, Math.round(base / ar)); }
+      else { rows = base; cols = Math.max(1, Math.round(base * ar)); }
+    } else {
+      cols = Math.max(1, Math.min(512, parseInt(document.getElementById('colNum').value) || 32));
+      rows = Math.max(1, Math.min(512, parseInt(document.getElementById('rowNum').value) || 32));
+    }
+    const off = document.createElement('canvas');
+    off.width = cols; off.height = rows;
+    const oct = off.getContext('2d', { willReadFrequently: true });
+    oct.imageSmoothingEnabled = false;
+    oct.drawImage(st.img, 0, 0, cols, rows);
+    const d = oct.getImageData(0, 0, cols, rows).data;
+    g = new Array(cols * rows).fill(null);
+    for (let i = 0; i < cols * rows; i++) {
+      if (d[i * 4 + 3] < 128) continue;
+      g[i] = rgbToHex(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    }
+  }
+  /* 未量化的原始色板留着：色数曲线的 x 轴就是拿它来回试容差 */
+  const raw = g.slice();
+  g = quantize(g, tol);
+  if (mode !== 'none') removeWhite(g, cols, rows, mode);
+
+  /* 重采样就是「从原图重来一次」：存个快照，撤得回去；
+     但不再自动裁空边 —— 填 32 就该是 32，裁边交给按钮 */
+  snapshot();
+  st.cols = cols; st.rows = rows; st.grid = g;
+  st.rawGrid = raw;
+  st.sel.clear();
+  fitScale(); commit();
+  syncGridInputs();
+  if (!opts || opts.recurve !== false) computeTolCurve();
+  drawCurve();
+}
+
+function quantize(g, tol) {
+  if (!tol) return g;
+  const kept = [];
+  return g.map(h => {
+    if (!h) return null;
+    const c = hexToRgb(h);
+    for (const k of kept) {
+      const d = Math.hypot(c.r - k.r, c.g - k.g, c.b - k.b);
+      if (d <= tol * 2.2) return k.hex;
+    }
+    kept.push({ r: c.r, g: c.g, b: c.b, hex: h });
+    return h;
+  });
+}
+
+function removeWhite(g, cols, rows, mode) {
+  if (mode === 'all') {
+    for (let i = 0; i < g.length; i++) if (g[i] && isNearWhite(g[i])) g[i] = null;
+    return;
+  }
+  // 只删与画布边缘连通的白（眼睛内部的白会被黑边挡住，得以保留）
+  const seen = new Uint8Array(cols * rows);
+  const q = [];
+  const push = (x, y) => {
+    const i = y * cols + x;
+    if (seen[i]) return;
+    if (!g[i] || !isNearWhite(g[i])) return;
+    seen[i] = 1; q.push(i);
+  };
+  for (let x = 0; x < cols; x++) { push(x, 0); push(x, rows - 1); }
+  for (let y = 0; y < rows; y++) { push(0, y); push(cols - 1, y); }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % cols, y = (i - x) / cols;
+    g[i] = null;
+    if (x > 0) push(x - 1, y);
+    if (x < cols - 1) push(x + 1, y);
+    if (y > 0) push(x, y - 1);
+    if (y < rows - 1) push(x, y + 1);
+  }
+}
+
+/* ============================================================
+   容差—色数曲线：看「合并容差」把颜色吃掉多少
+   ============================================================ */
+const TOL_STEP = 1;   /* 每一档都算，读数和调色板才对得上 */
+const CV_MONO = '9px ui-monospace,"Cascadia Mono",Consolas,monospace';
+const CV_SANS = '9.5px "Microsoft YaHei",system-ui,sans-serif';
+
+function computeTolCurve() {
+  const base = st.rawGrid;
+  if (!st.img || !base || !base.length) { st.curve = null; return; }
+  const mode = document.getElementById('whiteMode').value;
+  const pts = [];
+  for (let tol = 0; tol <= 100; tol += TOL_STEP) {
+    const q = quantize(base.slice(), tol);
+    if (mode !== 'none') removeWhite(q, st.cols, st.rows, mode);
+    const seen = new Set();
+    for (const c of q) if (c) seen.add(c);
+    pts.push({ tol, n: seen.size });
+  }
+  if (!pts[0].n) { st.curve = null; return; }
+  /* 相邻两档之间掉得最快的位置 —— 再往上加容差就只是零碎合并了 */
+  let knee = -1, steep = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const drop = (pts[i].n - pts[i + 1].n) / TOL_STEP;
+    if (drop > steep + 1e-9) { steep = drop; knee = i; }
+  }
+  st.curve = { pts, max: pts[0].n, knee, steep, kneeTol: knee >= 0 ? pts[knee + 1].tol : 0 };
+  if (steep < 0.8) st.curve.knee = -1;   // 本来就没几个颜色，别硬标
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+
+function drawCurve() {
+  const cvEl = document.getElementById('curve');
+  const box = document.getElementById('curveBox');
+  const empty = document.getElementById('curveEmpty');
+  if (!cvEl || !box || !empty) return;
+
+  const w = Math.max(90, box.clientWidth);
+  const h = box.clientHeight || 98;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (cvEl.width !== pw || cvEl.height !== ph) { cvEl.width = pw; cvEl.height = ph; }
+  const g = cvEl.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+
+  const C = st.curve;
+  const has = !!(C && C.pts && C.pts.length);
+  empty.style.display = has ? 'none' : 'flex';
+  box.classList.toggle('done', has);
+
+  const padL = 30, padR = 9, padT = 11, padB = 16;
+  const x0 = padL, x1 = w - padR, y0 = padT, y1 = h - padB;
+  st.curveMap = { x0, x1, y0, y1, w, h };
+  if (!has) return;
+
+  const maxN = Math.max(1, C.max);
+  const X = tol => x0 + (tol / 100) * (x1 - x0);
+  const Y = n => y1 - (n / maxN) * (y1 - y0);
+  const countAt = tol => {
+    let best = C.pts[0];
+    for (const p of C.pts) if (Math.abs(p.tol - tol) < Math.abs(best.tol - tol)) best = p;
+    return best.n;
+  };
+
+  /* 网格线 + 基线 */
+  g.strokeStyle = '#F1EBEE'; g.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const yy = Math.round(y0 + (y1 - y0) * i / 4) + .5;
+    g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, yy); g.stroke();
+  }
+  g.strokeStyle = '#E4DCE1';
+  g.beginPath(); g.moveTo(x0, y1 + .5); g.lineTo(x1, y1 + .5); g.stroke();
+
+  /* 轴标签 */
+  g.fillStyle = '#A79FA5'; g.font = CV_MONO; g.textBaseline = 'middle';
+  g.textAlign = 'right';
+  g.fillText(String(C.max), x0 - 5, Y(C.max));
+  g.fillText('0', x0 - 5, y1);
+  g.textBaseline = 'top';
+  g.fillText('0', x0 - 1, y1 + 4);
+  g.textAlign = 'center';
+  g.fillText('50', X(50), y1 + 4);
+  g.textAlign = 'right';
+  g.fillText('100', x1, y1 + 4);
+
+  /* 面积 + 折线 */
+  const pts = C.pts;
+  g.beginPath();
+  g.moveTo(X(pts[0].tol), y1);
+  for (const p of pts) g.lineTo(X(p.tol), Y(p.n));
+  g.lineTo(X(pts[pts.length - 1].tol), y1);
+  g.closePath();
+  const grd = g.createLinearGradient(0, y0, 0, y1);
+  grd.addColorStop(0, 'rgba(138,74,104,.17)');
+  grd.addColorStop(1, 'rgba(138,74,104,.02)');
+  g.fillStyle = grd; g.fill();
+
+  g.beginPath();
+  g.moveTo(X(pts[0].tol), Y(pts[0].n));
+  for (let i = 1; i < pts.length; i++) g.lineTo(X(pts[i].tol), Y(pts[i].n));
+  g.strokeStyle = '#8A4A68'; g.lineWidth = 1.8; g.lineJoin = 'round'; g.lineCap = 'round';
+  g.stroke();
+
+  /* 当前容差 */
+  const curTol = parseInt(document.getElementById('tol').value) || 0;
+  const cx = X(curTol), cy = Y(countAt(curTol));
+  g.save();
+  g.setLineDash([3, 3]); g.strokeStyle = 'rgba(138,74,104,.42)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(Math.round(cx) + .5, y0); g.lineTo(Math.round(cx) + .5, y1); g.stroke();
+  g.restore();
+  g.beginPath(); g.arc(cx, cy, 4.3, 0, 6.2832);
+  g.fillStyle = '#fff'; g.fill();
+  g.strokeStyle = '#8A4A68'; g.lineWidth = 2; g.stroke();
+
+  /* 最陡的那一档 */
+  if (C.knee >= 0) {
+    const kp = pts[C.knee + 1];
+    const kx = X(kp.tol), ky = Y(kp.n);
+    g.beginPath(); g.arc(kx, ky, 9, 0, 6.2832); g.fillStyle = 'rgba(184,120,48,.14)'; g.fill();
+    g.beginPath(); g.arc(kx, ky, 3.7, 0, 6.2832); g.fillStyle = '#CF8A3C'; g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke();
+
+    const label = '最陡 ' + C.kneeTol;
+    g.font = CV_SANS;
+    const tw = g.measureText(label).width;
+    let lx = kx + 8;
+    if (lx + tw + 8 > x1) lx = kx - 8 - tw - 6;
+    let ly = ky - 19;
+    if (ly < y0 - 1) ly = ky + 7;
+    g.fillStyle = 'rgba(255,253,252,.92)';
+    roundRect(g, lx - 4, ly - 1, tw + 9, 14, 5); g.fill();
+    g.strokeStyle = 'rgba(207,138,60,.35)'; g.lineWidth = 1; g.stroke();
+    g.fillStyle = '#B87830'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(label, lx, ly + 6.5);
+  }
+
+  /* 悬停游标 */
+  if (st.curveHover != null) {
+    const hx = X(st.curveHover), hn = Y(countAt(st.curveHover));
+    g.beginPath(); g.arc(hx, hn, 3, 0, 6.2832);
+    g.fillStyle = '#3F3A3C'; g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+  }
+
+  /* 底部一行读数 */
+  const hint = document.getElementById('curveHint');
+  if (hint) {
+    const t = st.curveHover != null ? st.curveHover : curTol;
+    hint.textContent = '容差 ' + t + ' → ' + countAt(t) + ' 色 · 原 ' + C.max + ' 色';
+  }
+}
+
+function curveTolFromX(clientX) {
+  const box = document.getElementById('curveBox');
+  const m = st.curveMap;
+  if (!box || !m || !st.curve) return null;
+  const r = box.getBoundingClientRect();
+  const x = clientX - r.left;
+  const tol = Math.round((x - m.x0) / (m.x1 - m.x0) * 100);
+  return clamp(tol, 0, 100);
+}
+
+function applyTol(tol, live) {
+  const el = document.getElementById('tol');
+  el.value = tol;
+  document.getElementById('tolVal').textContent = tol;
+  if (!st.img) { drawCurve(); return; }
+  const exact = !!st.native && Math.max(st.cols, st.rows) === Math.max(st.native.cols, st.native.rows);
+  clearTimeout(sampleTimer);
+  sampleTimer = setTimeout(() => resample({ exact, recurve: false }), live ? 120 : 0);
+}
+
+
+function cropGrid(g, cols, rows) {
+  let x0 = cols, y0 = rows, x1 = -1, y1 = -1;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (!g[y * cols + x]) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return { cols: 1, rows: 1, grid: [null] };
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const ng = new Array(w * h).fill(null);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ng[y * w + x] = g[(y + y0) * cols + (x + x0)];
+  return { cols: w, rows: h, grid: ng };
+}
+
+/* ============================================================
+   粘贴解析：box-shadow / SVG
+   ============================================================ */
+function parsePaste() {
+  const txt = document.getElementById('paste').value.trim();
+  if (!txt) { toast('先把代码贴进来'); return; }
+  try {
+    if (/<svg[\s>]/i.test(txt)) fromSVGText(txt);
+    else if (/px\s+-?\d+px\s+0\s+0\s+(#|rgb)/i.test(txt) || /box-shadow/i.test(txt)) fromShadow(txt);
+    else if (/^\s*[[{#]/m.test(txt)) fromJSON(txt);
+    else throw new Error('看不懂这段代码');
+    toast('解析完成');
+  } catch (err) {
+    toast('解析失败：' + err.message);
+    console.warn(err);
+  }
+}
+
+/* 1) box-shadow → 网格 */
+function fromShadow(txt) {
+  const re = /(-?\d*\.?\d+)px\s+(-?\d*\.?\d+)px\s+0(?:px)?\s+0(?:px)?\s+(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))/g;
+  const pts = [];
+  let m;
+  while ((m = re.exec(txt))) {
+    let hex = m[3].trim();
+    if (hex[0] !== '#') {
+      const num = hex.match(/[\d.]+/g).map(Number);
+      hex = rgbToHex(num[0] | 0, num[1] | 0, num[2] | 0);
+    } else if (hex.length === 4) {
+      hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+    }
+    pts.push({ x: parseFloat(m[1]), y: parseFloat(m[2]), hex: hex.toUpperCase().slice(0, 7) });
+  }
+  if (!pts.length) throw new Error('没找到 box-shadow 像素');
+
+  const minX = Math.min(...pts.map(p => p.x)), minY = Math.min(...pts.map(p => p.y));
+  let cell = 0;
+  for (const p of pts) { cell = gcd(cell, Math.round(p.x - minX)); cell = gcd(cell, Math.round(p.y - minY)); }
+  if (!cell) cell = 10;
+
+  const cols = Math.round((Math.max(...pts.map(p => p.x)) - minX) / cell) + 1;
+  const rows = Math.round((Math.max(...pts.map(p => p.y)) - minY) / cell) + 1;
+  const g = new Array(cols * rows).fill(null);
+  for (const p of pts) g[Math.round((p.y - minY) / cell) * cols + Math.round((p.x - minX) / cell)] = p.hex;
+
+  resetHistory();
+  st.cols = cols; st.rows = rows; st.grid = g;
+  const cr = cropGrid(g, cols, rows);
+  st.cols = cr.cols; st.rows = cr.rows; st.grid = cr.grid;
+  st.img = null; st.native = null;
+  document.getElementById('srcHint').textContent = '来源：粘贴的 box-shadow（' + pts.length + ' 个像素）';
+  st.sel.clear(); fitScale(); commit(); setVectorUI(); syncGridInputs();
+}
+
+/* 2) SVG → 网格 */
+function fromSVGText(txt) {
+  const doc = new DOMParser().parseFromString(txt, 'image/svg+xml');
+  if (doc.querySelector('parsererror')) throw new Error('SVG 格式不合法');
+  const svg = doc.querySelector('svg');
+  if (!svg) throw new Error('里面没有 <svg>');
+
+  const boxes = [];         // {x,y,w,h,c}
+
+  doc.querySelectorAll('rect').forEach(r => {
+    const x = parseFloat(r.getAttribute('x') || 0), y = parseFloat(r.getAttribute('y') || 0);
+    const w = parseFloat(r.getAttribute('width') || 0), h = parseFloat(r.getAttribute('height') || 0);
+    const c = normColor(r.getAttribute('fill'));
+    if (w > 0 && h > 0 && c) boxes.push({ x, y, w, h, c });
+  });
+
+  doc.querySelectorAll('path').forEach(p => {
+    const d = p.getAttribute('d') || '';
+    const c = normColor(p.getAttribute('fill'));
+    if (!c) return;
+    for (const b of parsePathD(d)) { b.c = c; boxes.push(b); }
+  });
+
+  if (!boxes.length) throw new Error('没有可识别的 shape（只支持 rect 和 M/h/v/z 路径）');
+
+  /* 求单元格边长：矩形的长边 + 起点间距一起求 gcd。
+     厚度为 0 的边（线段式矩形）不参与，否则会被当成 1 个单位把 cell 拉成 1。 */
+  let cell = 0;
+  for (const b of boxes) { if (b.w > 0) cell = gcd(cell, Math.round(b.w)); if (b.h > 0) cell = gcd(cell, Math.round(b.h)); }
+  const xs = [...new Set(boxes.map(b => Math.round(b.x)))].sort((a, b) => a - b);
+  const ys = [...new Set(boxes.map(b => Math.round(b.y)))].sort((a, b) => a - b);
+  for (let i = 1; i < xs.length; i++) cell = gcd(cell, xs[i] - xs[0]);
+  for (let i = 1; i < ys.length; i++) cell = gcd(cell, ys[i] - ys[0]);
+  if (!cell || cell < 1) cell = 1;
+  for (const b of boxes) { if (!b.w) b.w = cell; if (!b.h) b.h = cell; }
+
+  const gx0 = Math.min(...boxes.map(b => Math.round(b.x / cell)));
+  const gy0 = Math.min(...boxes.map(b => Math.round(b.y / cell)));
+  const gx1 = Math.max(...boxes.map(b => Math.round((b.x + b.w) / cell)));
+  const gy1 = Math.max(...boxes.map(b => Math.round((b.y + b.h) / cell)));
+  const cols = Math.max(1, gx1 - gx0), rows = Math.max(1, gy1 - gy0);
+  const g = new Array(cols * rows).fill(null);
+
+  for (const b of boxes) {
+    const x0 = Math.round(b.x / cell) - gx0, y0 = Math.round(b.y / cell) - gy0;
+    const x1 = Math.round((b.x + b.w) / cell) - gx0, y1 = Math.round((b.y + b.h) / cell) - gy0;
+    for (let y = Math.max(0, y0); y < Math.min(rows, y1); y++)
+      for (let x = Math.max(0, x0); x < Math.min(cols, x1); x++)
+        g[y * cols + x] = b.c;
+  }
+
+  resetHistory();
+  st.cols = cols; st.rows = rows; st.grid = g;
+  const cr = cropGrid(g, cols, rows);
+  st.cols = cr.cols; st.rows = cr.rows; st.grid = cr.grid;
+  st.img = null; st.native = null;
+  document.getElementById('srcHint').textContent = '来源：粘贴的 SVG（' + boxes.length + ' 个形状，单元格 ' + cell + '）';
+  st.sel.clear(); fitScale(); commit(); setVectorUI(); syncGridInputs();
+}
+
+function normColor(v) {
+  if (!v || v === 'none' || v === 'transparent') return null;
+  if (v === 'currentColor') return '#000000';
+  if (v[0] === '#') {
+    let h = v.toUpperCase();
+    if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+    return h.slice(0, 7);
+  }
+  const m = v.match(/rgba?\(([^)]+)\)/);
+  if (m) {
+    const n = m[1].split(/[,\s/]+/).map(Number);
+    return rgbToHex(n[0] | 0, n[1] | 0, n[2] | 0);
+  }
+  return null;
+}
+
+/* 只认 rect 化路径：M x y h w v h h -w z。
+   注意不能把四条边各当成一条 1 格厚的填充 —— 方块的底边落在“下一行”，那样会多填一行。
+   正确做法是沿游标累积子路径 bbox，闭合时用 bbox 当填充矩形。 */
+function parsePathD(d) {
+  const toks = d.match(/[MmHhVvLlZz]|-?\d*\.?\d+(?:e[-+]\d+)?/g) || [];
+  let i = 0, x = 0, y = 0, sx = 0, sy = 0, cmd = '';
+  let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+  const out = [];
+  const mark = () => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  const begin = (nx, ny) => { x = nx; y = ny; sx = nx; sy = ny; x0 = x1 = nx; y0 = y1 = ny; };
+  const flush = () => { if (x1 > x0 && y1 > y0) out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); };
+  while (i < toks.length) {
+    if (/^[A-Za-z]$/.test(toks[i])) { cmd = toks[i++]; if (i >= toks.length) break; }
+    const num = () => parseFloat(toks[i++]);
+    switch (cmd) {
+      case 'M': begin(num(), num()); cmd = 'L'; break;
+      case 'm': begin(x + num(), y + num()); cmd = 'l'; break;
+      case 'h': x += num(); mark(); break;
+      case 'H': x = num(); mark(); break;
+      case 'v': y += num(); mark(); break;
+      case 'V': y = num(); mark(); break;
+      case 'l': x += num(); y += num(); mark(); break;
+      case 'L': x = num(); y = num(); mark(); break;
+      case 'z': case 'Z': flush(); x = sx; y = sy; x0 = x1 = x; y0 = y1 = y; break;
+      default: i++;
+    }
+  }
+  flush();
+  return out;
+}
+
+/* 3) 直接粘像素数据 JSON */
+function fromJSON(txt) {
+  const o = JSON.parse(txt);
+  if (!o.pal || !o.blocks) throw new Error('不是 {pal, blocks, w, h} 这种数据');
+  const cols = o.w, rows = o.h;
+  const g = new Array(cols * rows).fill(null);
+  for (const [x, y, ci] of o.blocks) if (o.pal[ci]) g[y * cols + x] = o.pal[ci].toUpperCase();
+  resetHistory();
+  st.cols = cols; st.rows = rows; st.grid = g; st.img = null;
+  document.getElementById('srcHint').textContent = '来源：像素数据 JSON（' + o.blocks.length + ' 块）';
+  st.sel.clear(); fitScale(); commit();
+}
+
+/* ============================================================
+   导出
+   ============================================================ */
+function buildSVG() {
+  const W = st.cols, H = st.rows, U = 10;
+  const g = st.grid.slice();
+  const at = (x, y) => g[y * W + x];
+  const byColor = new Map();
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const c = at(x, y); if (!c) continue;
+      let hh = 0;
+      while (y + hh < H && at(x, y + hh) === c) hh++;
+      let ww = 0, ok = true;
+      while (ok && x + ww < W) {
+        for (let dy = 0; dy < hh; dy++) if (at(x + ww, y + dy) !== c) { ok = false; break; }
+        if (!ok) break;
+        ww++;
+      }
+      for (let dy = 0; dy < hh; dy++) for (let dx = 0; dx < ww; dx++) g[(y + dy) * W + (x + dx)] = null;
+      const seg = 'M' + (x * U) + ' ' + (y * U) + 'h' + (ww * U) + 'v' + (hh * U) + 'h-' + (ww * U) + 'z';
+      byColor.set(c, (byColor.get(c) || '') + seg);
+    }
+  }
+  const order = [...byColor.keys()].sort((a, b) => lum(a) - lum(b));
+  let body = '';
+  for (const c of order) body += '  <path fill="' + c + '" d="' + byColor.get(c) + '"/>\n';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (W * U) + ' ' + (H * U) +
+    '" width="' + (W * U) + '" height="' + (H * U) + '" shape-rendering="crispEdges">\n' + body + '</svg>';
+}
+
+function buildHTML() {
+  const S = 10, parts = [];
+  for (let y = 0; y < st.rows; y++) for (let x = 0; x < st.cols; x++) {
+    const c = st.grid[idx(x, y)];
+    if (c) parts.push(x * S + 'px ' + y * S + 'px 0 0 ' + c);
+  }
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>我的像素画</title>
+<style>
+  body{display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}
+  .pixel-art{width:${S}px;height:${S}px;box-shadow:${parts.join(',\n      ')}}
+</style>
+</head>
+<body><div class="pixel-art"></div></body>
+</html>`;
+}
+
+/* 「游戏」导出：输出与 06_游戏/js/props.js 完全一致的素材条目，
+   可直接贴进 06_游戏/tools/build_props.js 的 ART 表里。
+   格式：{ name, w, h, pal:[色号], blocks:[[x,y,调色板下标]] } */
+function buildGame() {
+  const o = JSON.parse(buildJSON());
+  const name = (document.getElementById('gameName').value || 'new_prop').trim();
+  o.name = name;
+  return '  ' + name + ': { pal: { ' + o.pal.map((c, i) =>
+    String.fromCharCode(65 + i) + ': ' + JSON.stringify(c)).join(', ') + ' }, rows: ' +
+    rowsAsArt(o) + ' },';
+}
+
+/* 把 blocks 还原成 ASCII 画（每字符一个色号，A/B/C… 对应调色板顺序） */
+function rowsAsArt(o) {
+  const W = o.w, H = o.h;
+  const g = [];
+  for (let y = 0; y < H; y++) g.push(new Array(W).fill('.'));
+  for (const [x, y, ci] of o.blocks) g[y][x] = String.fromCharCode(65 + ci);
+  const lines = [];
+  for (let y = 0; y < H; y++) lines.push("    '" + g[y].join('') + "'");
+  return '[\n' + lines.join(',\n') + '\n  ]';
+}
+
+function buildJSON() {
+  const counts = new Map();
+  for (const c of st.grid) if (c) counts.set(c, (counts.get(c) || 0) + 1);
+  const pal = [...counts.keys()].sort((a, b) => lum(a) - lum(b));
+  const pos = new Map(pal.map((c, i) => [c, i]));
+  const blocks = [];
+  for (let y = 0; y < st.rows; y++) for (let x = 0; x < st.cols; x++) {
+    const c = st.grid[idx(x, y)];
+    if (c) blocks.push([x, y, pos.get(c)]);
+  }
+  return JSON.stringify({ w: st.cols, h: st.rows, pal, blocks });
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ============================================================
+   交互绑定
+   ============================================================ */
+document.getElementById('btnImport').onclick = () => document.getElementById('file').click();
+document.getElementById('file').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; };
+
+const drop = document.getElementById('drop');
+drop.onclick = () => document.getElementById('file').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+};
+stage.addEventListener('dragover', e => e.preventDefault());
+stage.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+document.getElementById('btnParse').onclick = parsePaste;
+document.getElementById('paste').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); parsePaste(); }
+});
+document.getElementById('btnDemo').onclick = demo;
+document.getElementById('btnResample').onclick = () => resample({ exact: !!st.native && Math.max(st.cols, st.rows) === Math.max(st.native.cols, st.native.rows) });
+document.getElementById('btnCrop').onclick = () => {
+  snapshot();
+  const cr = cropGrid(st.grid, st.cols, st.rows);
+  st.cols = cr.cols; st.rows = cr.rows; st.grid = cr.grid;
+  fitScale(); commit(); syncGridInputs(); toast('已裁掉四周空白');
+};
+document.getElementById('tol').oninput = e => {
+  document.getElementById('tolVal').textContent = e.target.value;
+  drawCurve();
+};
+
+/* 曲线：悬停看数，点一下就把容差设到那儿（橙色拐点会吸附） */
+const curveEl = document.getElementById('curve');
+curveEl.addEventListener('mousemove', e => {
+  if (!st.curve) return;
+  const tol = curveTolFromX(e.clientX);
+  if (tol == null || tol === st.curveHover) return;
+  st.curveHover = tol;
+  drawCurve();          /* 就一张 266×98 的小图，直接重画比排 rAF 更跟手 */
+});
+curveEl.addEventListener('mouseleave', () => {
+  if (st.curveHover == null) return;
+  st.curveHover = null; drawCurve();
+});
+curveEl.addEventListener('click', e => {
+  if (!st.curve || !st.img) return;
+  let tol = curveTolFromX(e.clientX);
+  if (tol == null) return;
+  if (st.curve.knee >= 0 && st.curveMap) {
+    const kx = st.curveMap.x0 + (st.curve.kneeTol / 100) * (st.curveMap.x1 - st.curveMap.x0);
+    const r = document.getElementById('curveBox').getBoundingClientRect();
+    if (Math.abs(e.clientX - r.left - kx) < 11) tol = st.curve.kneeTol;
+  }
+  st.curveHover = null;
+  applyTol(tol, false);
+  toast('合并容差 → ' + tol);
+});
+
+/* 格数：滑杆 + 数字双向同步，拖动就实时看效果（防抖 160ms） */
+const baseNum = document.getElementById('baseSize');
+const baseRange = document.getElementById('baseRange');
+const colNum = document.getElementById('colNum');
+const rowNum = document.getElementById('rowNum');
+const lockBtn = document.getElementById('lockRatio');
+let sampleTimer = 0;
+
+function syncGridInputs() {
+  const v = Math.max(st.cols, st.rows);
+  colNum.value = st.cols;
+  rowNum.value = st.rows;
+  baseNum.value = v;
+  baseRange.max = Math.max(120, v);
+  baseRange.value = Math.min(v, +baseRange.max);
+  if (st.native) setNativeUI(st.native, v === Math.max(st.native.cols, st.native.rows));
+}
+
+function baseChanged(v, live) {
+  const n = clamp(Math.round(v) || 32, 4, 200);
+  baseNum.value = n;
+  baseRange.max = Math.max(120, n);
+  baseRange.value = n;
+  if (!st.img) return;
+  const nat = st.native;
+  const isNative = !!nat && n === Math.max(nat.cols, nat.rows);
+  if (nat) setNativeUI(nat, isNative);
+  clearTimeout(sampleTimer);
+  sampleTimer = setTimeout(() => resample({ exact: isNative }), live ? 160 : 0);
+}
+
+/* 宽/高各自独立调节：关掉比例锁时直接按输入值重新采样 */
+function whChanged(live) {
+  if (!st.img) return;
+  clearTimeout(sampleTimer);
+  sampleTimer = setTimeout(() => resample({ exact: false }), live ? 160 : 0);
+}
+colNum.oninput = () => whChanged(true);
+colNum.onchange = () => whChanged(false);
+rowNum.oninput = () => whChanged(true);
+rowNum.onchange = () => whChanged(false);
+
+/* 比例锁：开→宽高按图片比例联动；关→各改各的 */
+lockBtn.onclick = () => {
+  const on = !lockBtn.classList.contains('on');
+  lockBtn.classList.toggle('on', on);
+  toast(on ? '已锁比例 · 宽高按图片比例联动' : '已解锁 · 可分别设定宽高');
+  if (on && st.img) whChanged(false);
+};
+
+baseNum.oninput = e => baseChanged(e.target.value, true);
+baseNum.onchange = e => baseChanged(e.target.value, false);
+baseRange.oninput = e => baseChanged(e.target.value, true);
+baseRange.onchange = e => baseChanged(e.target.value, false);
+
+document.getElementById('btnNative').onclick = () => {
+  if (!st.native) return;
+  baseChanged(Math.max(st.native.cols, st.native.rows), false);
+};
+
+document.getElementById('whiteMode').addEventListener('change', () => {
+  if (st.img) resample({ exact: !!st.native && Math.max(st.cols, st.rows) === Math.max(st.native.cols, st.native.rows) });
+});
+document.getElementById('tol').addEventListener('change', () => {
+  if (st.img) resample({ exact: !!st.native && Math.max(st.cols, st.rows) === Math.max(st.native.cols, st.native.rows), recurve: false });
+  else drawCurve();
+});
+
+/* 直接 Ctrl+V 粘图片 */
+window.addEventListener('paste', e => {
+  const items = [...((e.clipboardData && e.clipboardData.items) || [])];
+  const img = items.find(i => i.type && i.type.indexOf('image/') === 0);
+  if (!img) return;
+  const f = img.getAsFile();
+  if (f) { e.preventDefault(); loadFile(f); }
+});
+
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.getElementById('btnUndo').onclick = doUndo;
+document.getElementById('btnRedo').onclick = doRedo;
+document.getElementById('btnClear').onclick = () => {
+  if (!confirm('清空整幅画布？')) return;
+  snapshot(); st.grid = new Array(st.cols * st.rows).fill(null); commit();
+};
+document.getElementById('colorPick').oninput = e => setColor(e.target.value.toUpperCase());
+document.getElementById('zIn').onclick = () => { st.autoFit = false; st.scale = clamp(st.scale + 2, 2, 48); render(); };
+document.getElementById('zOut').onclick = () => { st.autoFit = false; st.scale = clamp(st.scale - 2, 2, 48); render(); };
+document.getElementById('zFit').onclick = () => { fitScale(); render(); };
+document.getElementById('gridToggle').onclick = e => {
+  st.gridOn = !st.gridOn;
+  e.currentTarget.classList.toggle('on', st.gridOn);
+  render();
+};
+
+document.getElementById('btnMerge').onclick = () => {
+  if (st.sel.size < 2) return;
+  const target = [...st.sel][0];
+  snapshot();
+  for (let i = 0; i < st.grid.length; i++) if (st.sel.has(st.grid[i])) st.grid[i] = target;
+  st.sel.clear(); setColor(target); commit(); toast('已合并到 ' + target);
+};
+document.getElementById('btnSwap').onclick = () => {
+  if (!st.sel.size || st.color === 'transparent') return;
+  const n = st.sel.size, to = st.color;
+  snapshot();
+  for (let i = 0; i < st.grid.length; i++) if (st.sel.has(st.grid[i])) st.grid[i] = to;
+  st.sel.clear(); commit(); toast(n + ' 种颜色已换成 ' + to);
+};
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  st.tab = t.dataset.tab;
+  const gr = document.getElementById('gameNameRow');
+  if (gr) gr.style.display = (st.tab === 'game') ? 'flex' : 'none';
+  updateOutput();
+});
+document.getElementById('btnCopy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(outEl.value);
+    toast('已复制到剪贴板');
+  } catch {
+    outEl.select(); document.execCommand('copy'); toast('已复制');
+  }
+};
+document.getElementById('btnDl').onclick = () => {
+  const ext = st.tab === 'html' ? 'html' : (st.tab === 'json' || st.tab === 'game') ? 'json' : 'svg';
+  const type = st.tab === 'html' ? 'text/html' : (st.tab === 'json' || st.tab === 'game') ? 'application/json' : 'image/svg+xml';
+  download(new Blob([outEl.value], { type }), 'pixel.' + ext);
+};
+document.getElementById('btnPng').onclick = () => {
+  const S = 12;
+  const c = document.createElement('canvas');
+  c.width = st.cols * S; c.height = st.rows * S;
+  const x2 = c.getContext('2d');
+  for (let y = 0; y < st.rows; y++) for (let x = 0; x < st.cols; x++) {
+    const col = st.grid[idx(x, y)];
+    if (!col) continue;
+    x2.fillStyle = col; x2.fillRect(x * S, y * S, S, S);
+  }
+  c.toBlob(b => download(b, 'pixel.png'));
+};
+
+/* 快捷键 */
+window.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); doRedo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'b') setTool('brush');
+  if (k === 'e') setTool('eraser');
+  if (k === 'i') setTool('pick');
+  if (k === 'g') document.getElementById('gridToggle').click();
+  if (k === '+' || k === '=') document.getElementById('zIn').click();
+  if (k === '-') document.getElementById('zOut').click();
+});
+
+/* 窗口尺寸变了：只有“自动适应”状态才重算缩放 */
+let rt = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { if (st.autoFit) { fitScale(); render(); } }, 120);
+});
+
+/* ============================================================
+   示例（方便第一次打开就能玩）
+   ============================================================ */
+function demo() {
+  const art = [
+    '....RRRR....RRRR....',
+    '...RRPPRR..RRPPRR...',
+    '..RRPPPPRRRRPPPPRR..',
+    '..RPPPPPPPPPPPPPPR..',
+    '.RRPWPPPPPPPPPPPPRR.',
+    '.RPPWPPPPPPPPPPPPPR.',
+    '.RPPWPPPPPPPPPPPPPR.',
+    '.RPPWPPPPPPPPPPPPPR.',
+    '.RRPPPPPPPPPPPPPPRR.',
+    '..RPPPPPPPPPPPPPPR..',
+    '..RRPPPPPPPPPPPPRR..',
+    '...RRPPPPPPPPPPRR...',
+    '....RRPPPPPPPPRR....',
+    '.....RRPPPPPPRR.....',
+    '......RRPPPPRR......',
+    '.......RRPPRR.......',
+    '........RRRR........',
+    '.........RR.........'
+  ];
+  const K = { '.': null, R: '#C2446A', P: '#F39AB6', K: '#3A2230', W: '#FFFFFF' };
+  const cols = art[0].length, rows = art.length;
+  const g = new Array(cols * rows).fill(null);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) g[y * cols + x] = K[art[y][x]];
+  resetHistory();
+  st.cols = cols; st.rows = rows; st.grid = g; st.img = null; st.native = null;
+  document.getElementById('srcHint').textContent = '来源：内置示例（可先用它熟悉工具）';
+  st.sel.clear(); fitScale(); setColor('#F39AB6'); commit(); setVectorUI(); syncGridInputs();
+}
+
+/* 启动 */
+lockBtn.classList.add('on');   // 默认锁比例，保持原来的按图比例行为
+colNum.value = st.cols; rowNum.value = st.rows;
+setTool('brush');
+setColor('#8A4A68');
+fitScale();
+buildPalette();
+updateChip();
+updateOutput();
+updateUndoBtns();
+render();
+if (window.ResizeObserver) new ResizeObserver(() => drawCurve()).observe(document.getElementById('curveBox'));
+drawCurve();
+if (/[?&]demo/.test(location.search)) demo();
+</script>
+</body>
+</html>

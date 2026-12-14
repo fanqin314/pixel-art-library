@@ -1,0 +1,77 @@
+【云端护航】马里奥式横版零重力飞行闯关（NewJeans SuperGirls 风格）
+
+▶ 运行：双击 `云端护航.html` 即可（保持整个目录在一起，资源都是相对路径引用）
+
+目录结构：
+  云端护航.html      入口，只放页面结构（2.4KB）
+  css/云端护航.css   全部样式（含 @font-face 像素字体、网页外围背景）
+  js/云端护航.js     全部逻辑 + 内联的像素素材数据 DATA（130KB）
+  js/props.js        场景元素像素数据（管道/平台/砖块/问号箱/兔子…），由 tools 生成
+  js/ribbon.js       光带拖尾
+  assets/
+    sprite_sheet.png     蓝粉像素城市 / GAME OVER 画面 / 五位成员的眼睛（切图坐标见 10_借用素材_ThePowerJeans/说明.txt）
+    bg.webp              网页外围背景（由 jpg 转 webp 压缩过）
+    renders.webp         五位成员的超能形象（已备用，尚未接入）
+    Upheaval.ttf         HUD 像素字体（LIFE / ITEM / COOKIE / SCORE）
+    bgm.mp3              背景音乐 = NewJeans《ETA》（151s，由 D://music//NewJeans - ETA_SQ.flac 转码 160k + 响度归一化）
+    元素预览.html         场景元素像素预览（浏览器打开即可核对）
+
+  ※ 资源文件名统一用 ASCII，避免 file:// 下的中文编码坑。
+  ※ 路径基准不一样，别搞混：
+     - js/ 里写相对路径 → 相对于**入口 HTML 所在目录**，所以写 'assets/bgm.mp3'（没有 ../）
+     - css/ 里的 url() → 相对于**样式表自身**，所以写 '../assets/Upheaval.ttf'（有 ../）
+  说明.txt            本文件
+
+▶ 改哪儿：
+  外观 / 配色 / 版式 → css/云端护航.css
+  玩法 / 物理 / 关卡 / 角色 / 拖尾 → js/云端护航.js
+  角色素材数据（DATAS / IDLE）也在 js/云端护航.js 顶部的 `const DATA={...}`
+
+▶ 像素素材管线（角色和场景元素同源，都出自「像素画工作台」）：
+  数据格式统一为 { w, h, pal:[色号], blocks:[[x,y,调色板下标]] }，
+  和 05_工具网页/像素画工作台.html 的 JSON 导出格式完全一致。
+
+  tools/build_props.js   场景元素生成器：元素用 ASCII 画写在 ART 表里，
+                          运行 `node tools/build_props.js` → 生成 js/props.js
+                          （带行宽/调色板校验，画错了会直接报错）
+  tools/props_extra.js   粘贴工作台导出的素材，同名条目会覆盖 ART 里的
+
+  换场景元素的两种方式：
+  A. 直接改 tools/build_props.js 里的 ASCII 画（适合调结构、配色）
+  B. 在工作台里画好 →「游戏」标签 → 填元素名 → 复制 → 粘进 tools/props_extra.js
+     → `node tools/build_props.js`（适合精细修图）
+
+  改完跑一次生成器，再刷新游戏即可看到新素材。
+
+▶ ETA 主题：
+  - 配乐：NewJeans《ETA》（本地 FLAC 转码，见 assets/bgm.mp3；原曲版权属 SM 娱乐，自用即可，勿公开分发）
+  - 背景：把作者素材里的粉蓝城市，用 hue-rotate(26deg) + saturate(76%) + brightness(66%) 一次性预渲染成夜晚都市
+    （js/云端护航.js 的 buildNight()，滤镜只在加载时跑一次，每帧零开销），亮部再叠一层 'lighter' 做霓虹辉光
+  - 想调回白天：把 buildNight() 里的 filter 改成 'none' 即可
+
+▶ 本轮对标 SuperGirls 做的精致化：
+  - 光带拖尾（js/ribbon.js）：主拖尾 = 沿轨迹的粉→橙渐变光带 + 星光；原像素拖尾降为 42% 细节层
+  - 马里奥水泥管道：改为自己画的像素管道（管身 14 像素宽、管沿 16 像素宽 → 喇叭口），
+    不再切借用素材的图；管身可垂直平铺，端头分「朝上/朝下」两版
+  - 银色兔子：粉星星换成会浮动/微转的银兔（BUNNY 精灵），HUD 的 COOKIE 图标也换成兔子
+  - 场景元素全部改成像素贴图：平台（左端头+中段平铺+右端头）、砖块、问号箱、
+    兔怪、终点旗、弹出的金币 —— 全部来自 props.js，风格与角色统一
+  - 成员名标签：左下头像旁显示成员名（取 DATA.DATAS[sel].label 的第一段，如 HYEIN）
+  - 背景：单层夜色城市（buildNight 一次性调色），没做成多层视差——用同一张图裁剪拼层会露馅
+
+▶ 屏幕适配：
+  - 游戏区宽度上限 1400px（原来 1060px），宽屏下自动铺开；两侧留白是刻意的"相框"，和原作网页一个路子
+  - **F 键或右下角「全屏」按钮 → 真全屏**（浏览器 UI 也隐藏），再按 F 退出；全屏时画布保持 16:9，不变形
+  - 全屏下按键提示条会淡化成半透明，鼠标移上去恢复
+
+▶ 操作：← → 前进 · ↑ / 空格 上升 · ↓ 下降 · Shift 加速 · P 暂停 · R 重开 · F 全屏
+  零重力悬浮，松手即静止；顶砖块出金币，问号箱补护盾，从上方踩飞行怪，走到旗子通关。
+
+▶ 历史：
+  - 改造前的单文件版本在 08_备份/云端护航_改造前_20260714.html
+  - 同目录的 零重力闯关.html 是另一款独立作品，两者互不依赖。
+
+⚠️ 素材版权：城市背景、五位成员形象取自 NewJeans 官方商城与 DeviantArt，
+   配乐为第三方音乐（出处见 10_借用素材_ThePowerJeans/说明.txt）。
+   个人自用没问题，**公开分发或上架前需处理 NewJeans 形象的授权**。
+   字体 Upheaval 为免费商用字体，可放心使用。

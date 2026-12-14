@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>SVG 极致压缩 & 智能去白底工具</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #f4f6f8; display: flex; gap: 20px; height: 100vh; }
+  .panel { flex: 1; background: white; padding: 20px; border-radius: 8px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  textarea { width: 100%; flex: 1; font-family: monospace; font-size: 12px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; resize: none; }
+  .header { display: flex; justify-content: space-between; align-items: center; }
+  button { padding: 10px 20px; background: #2196f3; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s; }
+  button:hover { background: #1976d2; }
+  button.secondary { background: #4caf50; }
+  button.secondary:hover { background: #388e3c; }
+  
+  .preview-box { flex: 1; background: #fafafa; border: 1px solid #ddd; border-radius: 6px; display: flex; justify-content: center; align-items: center; overflow: hidden; padding: 20px; }
+  .preview-box svg { max-width: 100%; max-height: 100%; outline: 1px dashed #ff0055; /* 红框标出实际边界 */ }
+  
+  .info { font-size: 13px; color: #666; display: flex; gap: 20px; align-items: center; }
+  .info span { font-weight: bold; color: #2196f3; }
+  
+  /* 新增的复选框样式 */
+  .checkbox-group { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #333; cursor: pointer; background: #f0f0f0; padding: 5px 10px; border-radius: 4px; }
+  .checkbox-group input { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="header">
+    <h3>1. 粘贴你原来的 box-shadow 代码</h3>
+    <div style="display:flex; align-items:center; gap:15px;">
+      <label class="checkbox-group">
+        <input type="checkbox" id="chk-remove-white" checked>
+        智能剔除边缘白底 (保留内部白色)
+      </label>
+      <button id="btn-convert">⚡ 二维压缩 & 裁剪</button>
+    </div>
+  </div>
+  <textarea id="input-area" placeholder="直接粘贴你之前生成的包含 box-shadow 的代码..."></textarea>
+</div>
+
+<div class="panel">
+  <div class="header">
+    <h3>2. 极致压缩后的 SVG</h3>
+    <div>
+      <button id="btn-copy" class="secondary" disabled>📋 复制 SVG</button>
+      <button id="btn-download" class="secondary" disabled>⬇️ 下载 SVG</button>
+    </div>
+  </div>
+  
+  <div class="info" id="info-bar" style="display:none;">
+    原代码长度: <span id="old-len">0</span> 字符 | 
+    SVG长度: <span id="new-len">0</span> 字符 | 
+    压缩率: <span id="ratio">0%</span>
+  </div>
+
+  <div class="preview-box" id="preview-box">
+    <span style="color: #999;">等待转换... (生成后会有红框标出实际边界)</span>
+  </div>
+  
+  <textarea id="output-area" readonly placeholder="极简 SVG 代码..."></textarea>
+</div>
+
+<script>
+  const inputArea = document.getElementById('input-area');
+  const outputArea = document.getElementById('output-area');
+  const previewBox = document.getElementById('preview-box');
+  const btnConvert = document.getElementById('btn-convert');
+  const btnCopy = document.getElementById('btn-copy');
+  const btnDownload = document.getElementById('btn-download');
+  const chkRemoveWhite = document.getElementById('chk-remove-white');
+  
+  let currentSvgCode = "";
+  const PIXEL_SIZE = 10;
+
+  btnConvert.addEventListener('click', () => {
+    const rawText = inputArea.value;
+    if (!rawText) return alert('请先粘贴代码！');
+
+    const regex = /(-?\d+px)\s+(-?\d+px)\s+0\s+0\s+(#[a-fA-F0-9]{3,6})/g;
+    let match;
+    let pixels = [];
+    
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+    while ((match = regex.exec(rawText)) !== null) {
+      const x = parseInt(match[1]);
+      const y = parseInt(match[2]);
+      let color = match[3].toUpperCase();
+      if (color.length === 4) color = "#" + color[1] + color[1] + color[2] + color[2] + color[3] + color[3];
+      
+      // 【注意】这里去掉了直接忽略白色的代码，全部存下来
+      pixels.push({ x, y, color });
+      
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+
+    if (pixels.length === 0) return alert('没有解析到有效像素。');
+
+    const width = maxX - minX + PIXEL_SIZE;
+    const height = maxY - minY + PIXEL_SIZE;
+    const gridW = width / PIXEL_SIZE;
+    const gridH = height / PIXEL_SIZE;
+
+    // 构建二维网格
+    const grid = Array.from({ length: gridH }, () => new Array(gridW).fill(null));
+    pixels.forEach(p => {
+      const gx = (p.x - minX) / PIXEL_SIZE; 
+      const gy = (p.y - minY) / PIXEL_SIZE;
+      grid[gy][gx] = p.color;
+    });
+
+    // 【核心升级】如果勾选了去白底，执行 BFS 智能剔除边缘背景
+    if (chkRemoveWhite.checked) {
+      removeEdgeBackground(grid, "#FFFFFF");
+    }
+
+    const paths = {};
+
+    // 二维矩形贪心合并
+    for (let y = 0; y < gridH; y++) {
+      for (let x = 0; x < gridW; x++) {
+        const color = grid[y][x];
+        if (!color) continue; // 已经被剔除的背景，跳过
+
+        let maxH = 0;
+        while (y + maxH < gridH && grid[y + maxH][x] === color) maxH++;
+
+        let maxW = 0;
+        let canExpandRight = true;
+        while (canExpandRight && x + maxW < gridW) {
+          for (let dy = 0; dy < maxH; dy++) {
+            if (grid[y + dy][x + maxW] !== color) { canExpandRight = false; break; }
+          }
+          if (canExpandRight) maxW++;
+        }
+
+        for (let dy = 0; dy < maxH; dy++) {
+          for (let dx = 0; dx < maxW; dx++) {
+            grid[y + dy][x + dx] = null;
+          }
+        }
+
+        const px = x * PIXEL_SIZE;
+        const py = y * PIXEL_SIZE;
+        const pw = maxW * PIXEL_SIZE;
+        const ph = maxH * PIXEL_SIZE;
+
+        if (!paths[color]) paths[color] = "";
+        paths[color] += `M${px} ${py}h${pw}v${ph}h-${pw}z`;
+      }
+    }
+
+    let svgContent = "";
+    for (let color in paths) {
+      svgContent += `  <path fill="${color}" d="${paths[color]}" />\n`;
+    }
+
+    currentSvgCode = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">\n${svgContent}</svg>`;
+
+    outputArea.value = currentSvgCode;
+    previewBox.innerHTML = currentSvgCode;
+    
+    document.getElementById('info-bar').style.display = 'flex';
+    document.getElementById('old-len').innerText = rawText.length.toLocaleString();
+    document.getElementById('new-len').innerText = currentSvgCode.length.toLocaleString();
+    const ratio = (100 - (currentSvgCode.length / rawText.length) * 100).toFixed(1);
+    document.getElementById('ratio').innerText = ratio + "%";
+
+    btnCopy.disabled = false;
+    btnDownload.disabled = false;
+  });
+
+  // 【智能算法】只剔除与边缘连通的背景
+  function removeEdgeBackground(grid, targetColor) {
+    const h = grid.length;
+    const w = grid[0].length;
+    const queue = [];
+    const visited = Array.from({ length: h }, () => new Array(w).fill(false));
+
+    // 1. 将最外圈（四周边缘）的 targetColor 加入队列
+    for (let x = 0; x < w; x++) {
+      if (grid[0][x] === targetColor) { queue.push([0, x]); visited[0][x] = true; }
+      if (grid[h - 1][x] === targetColor) { queue.push([h - 1, x]); visited[h - 1][x] = true; }
+    }
+    for (let y = 0; y < h; y++) {
+      if (grid[y][0] === targetColor) { queue.push([y, 0]); visited[y][0] = true; }
+      if (grid[y][w - 1] === targetColor) { queue.push([y, w - 1]); visited[y][w - 1] = true; }
+    }
+
+    // 2. 广度优先搜索 (BFS)，将相连的白色全找出来
+    let head = 0;
+    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    while (head < queue.length) {
+      const [y, x] = queue[head++];
+      grid[y][x] = null; // 标记为透明背景
+
+      for (const [dy, dx] of dirs) {
+        const ny = y + dy;
+        const nx = x + dx;
+        if (ny >= 0 && ny < h && nx >= 0 && nx < w && !visited[ny][nx] && grid[ny][nx] === targetColor) {
+          visited[ny][nx] = true;
+          queue.push([ny, nx]);
+        }
+      }
+    }
+    // 注意：被黑色线条包围的白色（如眼睛），因为 BFS 走不过去，所以会被保留下来
+  }
+
+  btnCopy.addEventListener('click', () => {
+    if (!currentSvgCode) return;
+    navigator.clipboard.writeText(currentSvgCode).then(() => {
+      btnCopy.innerText = "✅ 已复制";
+      setTimeout(() => btnCopy.innerText = "📋 复制 SVG", 2000);
+    });
+  });
+
+  btnDownload.addEventListener('click', () => {
+    if (!currentSvgCode) return;
+    const blob = new Blob([currentSvgCode], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pixel-art.svg';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+</script>
+
+</body>
+</html>
